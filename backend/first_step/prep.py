@@ -1,12 +1,13 @@
 import json
 import logging
 import sqlite3
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from .ai import AIClient, AIError, get_ai_client, validate_prep_pack
-from .chat import _context
-from .schemas import PrepPackOut
+from .chat import _context, _insert_message
+from .schemas import PrepPackIn, PrepPackOut
 from .tasks import _task_row, get_conn, now
 
 logger = logging.getLogger("first_step")
@@ -34,12 +35,17 @@ def get_prep_pack(task_id: int, conn: sqlite3.Connection = Depends(get_conn)):
 @router.post("/tasks/{task_id}/prep-pack", response_model=PrepPackOut)
 def make_prep_pack(
     task_id: int,
+    body: Optional[PrepPackIn] = None,
     conn: sqlite3.Connection = Depends(get_conn),
     ai: AIClient = Depends(get_ai_client),
 ):
     task = _task_row(conn, task_id)
     if task["kind"] != "call":
         raise HTTPException(409, "Prep packs are for call tasks")
+    feedback = body.feedback if body and body.feedback else None
+    if feedback:
+        _insert_message(conn, task_id, "user", f"Prep pack feedback: {feedback}")
+        conn.commit()  # keep the feedback even if generation fails
     try:
         pack = validate_prep_pack(ai.prep_pack(_context(conn, task_id)))
     except Exception as e:  # any provider or validation failure; log only codes

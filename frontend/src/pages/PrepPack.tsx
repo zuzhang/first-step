@@ -18,16 +18,18 @@ export default function PrepPackPage() {
   const [callMode, setCallMode] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [tip, setTip] = useState<GlossaryEntry | null>(null);
+  const [feedback, setFeedback] = useState("");
   const inFlight = useRef(false);
 
-  async function generate(isFirst: boolean) {
+  async function generate(isFirst: boolean, note = "") {
     if (inFlight.current) return;
     inFlight.current = true;
     setGenerating(true);
     setError("");
     setFirstFailed(false);
     try {
-      setPack(await api.generatePrepPack(taskId));
+      setPack(await (note ? api.generatePrepPack(taskId, note) : api.generatePrepPack(taskId)));
+      if (note) setFeedback("");
       setChecked(new Set());
       setTip(null);
     } catch {
@@ -103,14 +105,28 @@ export default function PrepPackPage() {
       {back}
       <header className="prep-header">
         <h1>Prep pack · {task.title}</h1>
-        <div className="row">
+        <div className="prep-toggle">
           <button aria-pressed={callMode} onClick={() => setCallMode((v) => !v)}>
             Call mode
           </button>
-          <button disabled={generating || !pack} onClick={() => void generate(false)}>
-            {generating && pack ? "Thinking…" : "Regenerate"}
-          </button>
         </div>
+        {!callMode && (
+          <div className="prep-feedback-row">
+            <label className="feedback">
+              What should change? (optional)
+              <textarea
+                rows={2}
+                value={feedback}
+                maxLength={500}
+                placeholder="e.g. add a question about the price"
+                onChange={(e) => setFeedback(e.target.value)}
+              />
+            </label>
+            <button disabled={generating || !pack} onClick={() => void generate(false, feedback.trim())}>
+              {generating && pack ? "Thinking…" : "Regenerate"}
+            </button>
+          </div>
+        )}
       </header>
 
       {error && (

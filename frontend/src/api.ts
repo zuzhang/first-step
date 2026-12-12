@@ -142,5 +142,5 @@ export async function getPrepPack(taskId: number): Promise<PrepPack | null> {
     throw e;
   }
 }
-export const generatePrepPack = (taskId: number) =>
-  request<PrepPack>("POST", `/tasks/${taskId}/prep-pack`);
+export const generatePrepPack = (taskId: number, feedback?: string) =>
+  request<PrepPack>("POST", `/tasks/${taskId}/prep-pack`, feedback ? { feedback } : undefined);

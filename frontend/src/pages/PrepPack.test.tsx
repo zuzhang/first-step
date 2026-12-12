@@ -109,6 +109,18 @@ describe("prep pack page", () => {
     expect(screen.getByText("Opening line")).toBeInTheDocument();
   });
 
+  it("call mode hides feedback and Regenerate", async () => {
+    open(pack());
+    const toggle = await screen.findByRole("button", { name: "Call mode" });
+    expect(screen.getByLabelText("What should change? (optional)")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByLabelText("What should change? (optional)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Regenerate" })).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByLabelText("What should change? (optional)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Regenerate" })).toBeInTheDocument();
+  });
+
   it("Regenerate replaces the pack", async () => {
     open(pack());
     mocked.generatePrepPack.mockResolvedValue(pack({ opening_line: "A new opening line." }));
@@ -125,6 +137,35 @@ describe("prep pack page", () => {
     );
     expect(screen.getByText("Hello, I would like to book a visit.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
+  });
+
+  it("sends feedback, clears it on success", async () => {
+    open(pack());
+    mocked.generatePrepPack.mockResolvedValue(pack({ opening_line: "A new opening line." }));
+    const input = await screen.findByLabelText("What should change? (optional)");
+    await userEvent.type(input, "  add a question about the price ");
+    await userEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(await screen.findByText("A new opening line.")).toBeInTheDocument();
+    expect(mocked.generatePrepPack).toHaveBeenCalledWith(1, "add a question about the price");
+    expect(input).toHaveValue("");
+  });
+
+  it("keeps feedback on failure", async () => {
+    open(pack());
+    mocked.generatePrepPack.mockRejectedValue(new ApiError(502, "x"));
+    const input = await screen.findByLabelText("What should change? (optional)");
+    await userEvent.type(input, "shorter");
+    await userEvent.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(input).toHaveValue("shorter");
+  });
+
+  it("empty feedback sends none", async () => {
+    open(pack());
+    mocked.generatePrepPack.mockResolvedValue(pack());
+    await userEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
+    await screen.findByRole("button", { name: "Regenerate" });
+    expect(mocked.generatePrepPack).toHaveBeenCalledWith(1);
   });
 
   it("first generation failure offers Try again", async () => {

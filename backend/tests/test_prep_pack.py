@@ -213,17 +213,24 @@ def test_copilot_prep_pack_timeout():
         ai.prep_pack(make_context())
 
 
-def test_prompt_has_valid_example_and_placeholder_guidance():
+def test_prompt_is_scenario_neutral_with_two_valid_examples():
     import json
 
     from first_step.ai.copilot import load_prompt
 
     text = load_prompt("prep_pack.md")
-    assert "[insurance name]" in text and "square brackets" in text
-    example = re.search(r"```json\n(.*?)\n```", text, re.S).group(1)
-    assert validate_prep_pack(json.loads(example)).glossary
-    assert "At most 6" in text and "date of birth" in text
-    assert "date of birth" in example and len(json.loads(example)["glossary"]) <= 2
+    for word in ["GOAL", "VERIFY", "DETAILS", "CONFIRM", "Never assume", "Prep pack feedback:",
+                 "At most 6", "square brackets", "slowly", "spell", "Let me confirm"]:
+        assert word in text
+    for word in ["date of birth", "patient", "doctor", "medical"]:
+        assert word not in text.lower()
+    examples = re.findall(r"```json\n(.*?)\n```", text, re.S)
+    assert len(examples) == 2
+    for raw in examples:
+        ex = json.loads(raw)
+        validate_prep_pack(ex)
+        assert len(ex["backup_phrases"]) >= 4
+        assert ex["qa"][-1]["you_say"].startswith("Let me confirm")
 
 
 def test_glossary_6_ok_7_fails_and_qa_8_ok_9_fails():
@@ -246,3 +253,36 @@ def test_glossary_6_ok_7_fails_and_qa_8_ok_9_fails():
 def test_openapi_has_prep_paths(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     assert set(paths["/api/tasks/{task_id}/prep-pack"]) == {"get", "post"}
+
+
+def feedback_msgs(client, tid):
+    return [m["content"] for m in client.get(f"/api/tasks/{tid}/messages").json() if m["role"] == "user"]
+
+
+def test_feedback_saved_and_in_context(client):
+    f = use()
+    tid = call_task(client)
+    assert client.post(url(tid), json={"feedback": "  add a price question "}).status_code == 200
+    assert feedback_msgs(client, tid) == ["Prep pack feedback: add a price question"]
+    assert f.contexts[-1].history[-1].content == "Prep pack feedback: add a price question"
+
+
+def test_feedback_kept_when_generation_fails(client):
+    use(GOOD)
+    tid = call_task(client)
+    before = client.post(url(tid)).json()
+    use(INVALID["PrepQaCount"])
+    r = client.post(url(tid), json={"feedback": "shorter"})
+    assert r.status_code == 502
+    assert feedback_msgs(client, tid) == ["Prep pack feedback: shorter"]
+    assert client.get(url(tid)).json() == before
+
+
+def test_feedback_validation_and_empty(client):
+    use()
+    tid = call_task(client)
+    assert client.post(url(tid), json={"feedback": "x" * 501}).status_code == 422
+    assert client.post(url(tid), json={"feedback": "   "}).status_code == 200
+    assert client.post(url(tid), json={"feedback": None}).status_code == 200
+    assert client.post(url(tid)).status_code == 200
+    assert feedback_msgs(client, tid) == []

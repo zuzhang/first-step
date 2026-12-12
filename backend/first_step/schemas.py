@@ -114,6 +114,10 @@ class PrepPack(BaseModel):
     glossary: List[PrepGlossaryItem]
 
 
+class PrepPackIn(BaseModel):
+    feedback: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = None
+
+
 class PrepPackOut(PrepPack):
     created_at: str
     updated_at: str

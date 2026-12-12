@@ -450,3 +450,38 @@ mark.placeholder {
   border-radius: 3px;
   padding: 0 0.15em;
 }
+
+.prep-toggle {
+  margin: 12px 0;
+}
+.prep-feedback-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 12px 0;
+}
+.feedback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.feedback textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+@media (max-width: 600px) {
+  .prep-feedback-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
