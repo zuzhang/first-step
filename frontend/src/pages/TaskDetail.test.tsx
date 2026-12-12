@@ -237,4 +237,41 @@ describe("task detail", () => {
     await screen.findByRole("heading", { name: "Plain task" });
     expect(screen.queryByText("Call prep pack")).not.toBeInTheDocument();
   });
+
+  describe("step communication selector", () => {
+    const sel = () => screen.getByRole("combobox", { name: "Communication: Dial it" }) as HTMLSelectElement;
+
+    it("shows the current value and all options", async () => {
+      open(makeTask(1, "T", { status: "ready", steps: [makeStep(1, "Dial it", { communication_type: "phone_call" })] }));
+      await screen.findByRole("combobox", { name: "Communication: Dial it" });
+      expect(sel()).toHaveValue("phone_call");
+      expect(Array.from(sel().options).map((o) => o.text)).toEqual(["None", "Phone Call", "In Person"]);
+    });
+
+    it("saves via PATCH and updates the UI", async () => {
+      const t = open(makeTask(1, "T", { status: "ready", steps: [makeStep(1, "Dial it")] }));
+      mocked.updateStep.mockResolvedValue({
+        ...t,
+        steps: [makeStep(1, "Dial it", { communication_type: "in_person" })],
+      });
+      await screen.findByRole("combobox", { name: "Communication: Dial it" });
+      await userEvent.selectOptions(sel(), "in_person");
+      expect(mocked.updateStep).toHaveBeenCalledWith(1, 1, { communication_type: "in_person" });
+      expect(sel()).toHaveValue("in_person");
+      expect(sel()).toBeEnabled();
+    });
+
+    it("is disabled while saving and restores the old value on failure", async () => {
+      open(makeTask(1, "T", { status: "ready", steps: [makeStep(1, "Dial it")] }));
+      let reject: (e: unknown) => void = () => {};
+      mocked.updateStep.mockReturnValue(new Promise((_, r) => (reject = r)));
+      await screen.findByRole("combobox", { name: "Communication: Dial it" });
+      await userEvent.selectOptions(sel(), "phone_call");
+      expect(sel()).toBeDisabled();
+      reject(new ApiError(500, "Could not save."));
+      expect(await screen.findByText("Could not save.")).toBeInTheDocument();
+      expect(sel()).toHaveValue("none");
+      expect(sel()).toBeEnabled();
+    });
+  });
 });

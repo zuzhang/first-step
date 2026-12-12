@@ -54,7 +54,7 @@ def test_migration_3_once_and_keeps_data(tmp_path):
     conn.commit()
     db.migrate(conn)
     db.migrate(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
     assert conn.execute("SELECT title FROM tasks").fetchone()[0] == "Old"
     assert conn.execute("SELECT COUNT(*) FROM prep_packs").fetchone()[0] == 0
     conn.close()

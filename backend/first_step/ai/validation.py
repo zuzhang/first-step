@@ -7,6 +7,7 @@ from .base import AIError, StepSuggestion
 MAX_TEXT = 200
 MAX_MINUTES = 480
 TINY_MINUTES = 5
+COMMUNICATION_TYPES = ("none", "phone_call", "in_person")
 
 logger = logging.getLogger("first_step")
 
@@ -68,7 +69,12 @@ def validate_suggestions(
             raise _fail("BadText", suggestions)
         if minutes is not None and (not _is_int(minutes) or not 1 <= minutes <= MAX_MINUTES):
             raise _fail("BadMinutes", suggestions)
-        cleaned.append(StepSuggestion(text=text.strip(), estimated_minutes=minutes))
+        comm = getattr(s, "communication_type", None)
+        if not isinstance(comm, str) or comm not in COMMUNICATION_TYPES:
+            raise _fail("BadCommunicationType", suggestions)
+        cleaned.append(
+            StepSuggestion(text=text.strip(), estimated_minutes=minutes, communication_type=comm)
+        )
 
     if mode == "smaller" and next_step is not None and cleaned[0].text.lower() == next_step.strip().lower():
         raise _fail("SameAsCurrent", suggestions)

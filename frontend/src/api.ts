@@ -1,4 +1,5 @@
 export type Status = "not_started" | "ready" | "in_progress" | "waiting" | "done";
+export type CommunicationType = "none" | "phone_call" | "in_person";
 export type Kind = "general" | "call";
 
 export interface Step {
@@ -8,6 +9,7 @@ export interface Step {
   estimated_minutes: number | null;
   done: boolean;
   done_at: string | null;
+  communication_type: CommunicationType;
 }
 
 export interface Task {
@@ -89,8 +91,12 @@ export const createTask = (title: string) => request<Task>("POST", "/tasks", { t
 export const updateTask = (id: number, patch: TaskPatch) =>
   request<Task>("PATCH", `/tasks/${id}`, patch);
 export const deleteTask = (id: number) => request<void>("DELETE", `/tasks/${id}`);
-export const addStep = (id: number, step: { text: string; estimated_minutes?: number | null }) =>
-  request<Task>("POST", `/tasks/${id}/steps`, step);
+export const addStep = (
+  id: number,
+  step: { text: string; estimated_minutes?: number | null; communication_type?: CommunicationType },
+) => request<Task>("POST", `/tasks/${id}/steps`, step);
+export const updateStep = (id: number, stepId: number, patch: { communication_type: CommunicationType }) =>
+  request<Task>("PATCH", `/tasks/${id}/steps/${stepId}`, patch);
 export const completeStep = (id: number, stepId: number) =>
   request<Task>("POST", `/tasks/${id}/steps/${stepId}/complete`);
 export const deleteStep = (id: number, stepId: number) =>

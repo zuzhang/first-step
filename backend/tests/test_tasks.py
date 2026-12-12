@@ -288,7 +288,7 @@ def test_migrations_idempotent(client):
     try:
         migrate(conn)
         migrate(conn)
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
         assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 1
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         assert names.count("tasks") == 1 and names.count("steps") == 1
@@ -306,7 +306,7 @@ def test_startup_twice_on_same_db(client):
     with TestClient(app) as again:
         assert len(again.get("/api/tasks").json()) == 1
     conn = sqlite3.connect(db_path())
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
     conn.close()
 
 
@@ -321,3 +321,60 @@ def test_openapi_has_task_paths(client):
     }
     for path, methods in expected.items():
         assert methods <= set(paths[path]), path
+
+
+# ---- step communication_type ----
+
+def _tid(client):
+    return client.post("/api/tasks", json={"title": "Sample task"}).json()["id"]
+
+
+def test_step_communication_type_default_and_create(client):
+    tid = _tid(client)
+    for text, ct in (("a", None), ("b", "phone_call"), ("c", "in_person")):
+        body = {"text": text} if ct is None else {"text": text, "communication_type": ct}
+        assert client.post(f"/api/tasks/{tid}/steps", json=body).status_code == 201
+    steps = client.get(f"/api/tasks/{tid}").json()["steps"]
+    assert [s["communication_type"] for s in steps] == ["none", "phone_call", "in_person"]
+    assert client.post(f"/api/tasks/{tid}/steps", json={"text": "d", "communication_type": "x"}).status_code == 422
+
+
+def test_step_communication_type_patch(client):
+    tid = _tid(client)
+    sid = client.post(f"/api/tasks/{tid}/steps", json={"text": "a"}).json()["steps"][0]["id"]
+    url = f"/api/tasks/{tid}/steps/{sid}"
+    r = client.patch(url, json={"communication_type": "in_person"})
+    assert r.status_code == 200 and r.json()["steps"][0]["communication_type"] == "in_person"
+    assert client.patch(url, json={"text": "z"}).json()["steps"][0]["communication_type"] == "in_person"
+    assert client.patch(url, json={"communication_type": "fax"}).status_code == 422
+    assert client.patch(url, json={"communication_type": None}).status_code == 422
+    assert client.get(f"/api/tasks/{tid}").json()["steps"][0]["communication_type"] == "in_person"
+
+
+def test_step_communication_type_ownership(client):
+    a, b = _tid(client), _tid(client)
+    sid = client.post(f"/api/tasks/{a}/steps", json={"text": "a"}).json()["steps"][0]["id"]
+    body = {"communication_type": "phone_call"}
+    assert client.patch(f"/api/tasks/{b}/steps/{sid}", json=body).status_code == 404
+    assert client.patch(f"/api/tasks/{a}/steps/999", json=body).status_code == 404
+
+
+def test_migration_6_keeps_steps_and_is_idempotent(tmp_path):
+    import sqlite3
+
+    from first_step import db
+
+    conn = sqlite3.connect(tmp_path / "old.db")
+    conn.executescript(f"BEGIN;{db.MIGRATIONS[0]};PRAGMA user_version = 1;COMMIT;")
+    for n in range(1, 5):
+        conn.executescript(f"BEGIN;{db.MIGRATIONS[n]};PRAGMA user_version = {n + 1};COMMIT;")
+    conn.execute("INSERT INTO tasks (title, created_at, updated_at) VALUES ('Old', 'x', 'x')")
+    conn.execute("INSERT INTO steps (task_id, position, text, created_at) VALUES (1, 0, 'Old step', 'x')")
+    conn.commit()
+    db.migrate(conn)
+    db.migrate(conn)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("SELECT text, communication_type FROM steps").fetchall() == [("Old step", "none")]
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE steps SET communication_type = 'fax'")
+    conn.close()

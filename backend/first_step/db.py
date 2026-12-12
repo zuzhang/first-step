@@ -98,7 +98,11 @@ MIGRATIONS = [
         updated_at TEXT NOT NULL
     );
     CREATE INDEX idx_plan_items_plan ON daily_plan_items(plan_id, position);
+    """,
     """
+    ALTER TABLE steps ADD COLUMN communication_type TEXT NOT NULL DEFAULT 'none'
+        CHECK (communication_type IN ('none', 'phone_call', 'in_person'))
+    """,
 ]
 
 

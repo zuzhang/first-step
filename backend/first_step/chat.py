@@ -148,15 +148,15 @@ def _suggest(conn: sqlite3.Connection, ai: AIClient, task_id: int, mode: str, ne
         raise HTTPException(502, "AI suggestion failed")
 
 
-def _insert_step(conn: sqlite3.Connection, task_id: int, position: int, text: str, minutes) -> None:
+def _insert_step(conn: sqlite3.Connection, task_id: int, position: int, text: str, minutes, communication_type: str) -> None:
     conn.execute(
         "UPDATE steps SET position = position + 1 WHERE task_id = ? AND position >= ?",
         (task_id, position),
     )
     conn.execute(
-        "INSERT INTO steps (task_id, position, text, estimated_minutes, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (task_id, position, text, minutes, now()),
+        "INSERT INTO steps (task_id, position, text, estimated_minutes, communication_type, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (task_id, position, text, minutes, communication_type, now()),
     )
 
 
@@ -172,7 +172,7 @@ def ai_first_step(
     suggestions = _suggest(conn, ai, task_id, "first", None)
     position = len(task["steps"])
     for i, s in enumerate(suggestions):
-        _insert_step(conn, task_id, position + i, s.text, s.estimated_minutes)
+        _insert_step(conn, task_id, position + i, s.text, s.estimated_minutes, s.communication_type)
     _touch(conn, task_id, **({"status": "ready"} if task["status"] == "not_started" else {}))
     lines = "\n".join(f"{i}. {s.text}{_minutes(s)}" for i, s in enumerate(suggestions, 1))
     _insert_message(conn, task_id, "assistant", f"Added steps:\n{lines}")
@@ -190,7 +190,7 @@ def ai_smaller(
     if current is None:
         raise HTTPException(409, "No current step")
     (s,) = _suggest(conn, ai, task_id, "smaller", current["text"])
-    _insert_step(conn, task_id, current["position"], s.text, s.estimated_minutes)
+    _insert_step(conn, task_id, current["position"], s.text, s.estimated_minutes, s.communication_type)
     _touch(conn, task_id)
     _insert_message(conn, task_id, "assistant", f"Made it smaller: {s.text}{_minutes(s)}")
     return _one(conn, task_id)

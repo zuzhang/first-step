@@ -257,6 +257,11 @@ button.small {
   padding-left: 24px;
 }
 
+.step-comm {
+  margin-left: 8px;
+  max-width: 100%;
+}
+
 .step.done .step-text {
   text-decoration: line-through;
   color: var(--muted);

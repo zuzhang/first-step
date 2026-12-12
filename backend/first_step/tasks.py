@@ -55,6 +55,7 @@ def _step_out(row: sqlite3.Row) -> dict:
         "estimated_minutes": row["estimated_minutes"],
         "done": row["done_at"] is not None,
         "done_at": row["done_at"],
+        "communication_type": row["communication_type"],
     }
 
 
@@ -172,9 +173,9 @@ def add_step(task_id: int, body: StepCreate, conn: sqlite3.Connection = Depends(
         (task_id, position),
     )
     conn.execute(
-        "INSERT INTO steps (task_id, position, text, estimated_minutes, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (task_id, position, body.text, body.estimated_minutes, now()),
+        "INSERT INTO steps (task_id, position, text, estimated_minutes, communication_type, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (task_id, position, body.text, body.estimated_minutes, body.communication_type, now()),
     )
     extra = {"status": "ready"} if task["status"] == "not_started" else {}
     _touch(conn, task_id, **extra)

@@ -14,6 +14,7 @@ vi.mock("./api", async (importOriginal) => {
     updateTask: vi.fn(),
     deleteTask: vi.fn(),
     addStep: vi.fn(),
+    updateStep: vi.fn(),
     completeStep: vi.fn(),
     deleteStep: vi.fn(),
     getProfile: vi.fn(),

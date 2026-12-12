@@ -29,7 +29,7 @@ def msgs(client, tid):
 
 
 def S(text="Do a thing", minutes=2):
-    return StepSuggestion(text, minutes)
+    return StepSuggestion(text, minutes, "none")
 
 
 def test_first_step_adds_steps_and_message(client, fake):
@@ -164,11 +164,14 @@ def json_reply(text):
 
 
 def test_copilot_parses_json_and_fenced_json():
-    body = '{"steps": [{"text": "Find the form", "estimated_minutes": 3}, {"text": "Fill it"}]}'
+    body = (
+        '{"steps": [{"text": "Find the form", "estimated_minutes": 3, "communication_type": "none"}, '
+        '{"text": "Fill it", "communication_type": "phone_call"}]}'
+    )
     for text in (body, f"```json\n{body}\n```"):
         ai, _ = json_reply(text)
         got = ai.suggest_steps(make_context(), "first")
-        assert got == [StepSuggestion("Find the form", 3), StepSuggestion("Fill it", None)]
+        assert got == [StepSuggestion("Find the form", 3, "none"), StepSuggestion("Fill it", None, "phone_call")]
 
 
 @pytest.mark.parametrize("text", ["not json", '{"steps": "x"}', '{"nope": []}', '{"steps": [{"minutes": 1}]}'])
@@ -192,7 +195,7 @@ def test_copilot_bad_json_gives_502_and_changes_nothing(client):
 def test_copilot_uses_prompt_file_per_mode_and_fresh_sessions():
     from first_step.ai.copilot import load_prompt
 
-    ai, log = json_reply('{"steps": [{"text": "a", "estimated_minutes": 1}]}')
+    ai, log = json_reply('{"steps": [{"text": "a", "estimated_minutes": 1, "communication_type": "none"}]}')
     ai.suggest_steps(make_context(), "first")
     ai.suggest_steps(make_context(), "smaller")
     assert log["configs"][0]["system_message"]["content"] == load_prompt("steps_first.md")
@@ -216,7 +219,7 @@ def test_prompt_files_exist():
 def test_prompts_demand_integer_minutes_and_show_example():
     from first_step.ai.copilot import load_prompt
 
-    example = '{"steps": [{"text": "Find the shop\'s phone number", "estimated_minutes": 2}'
+    example = '{"steps": [{"text": "Find the shop\'s phone number", "estimated_minutes": 2, "communication_type": "none"}'
     for name in ("steps_first.md", "steps_smaller.md"):
         text = load_prompt(name)
         assert "estimated_minutes" in text and example in text
@@ -224,8 +227,8 @@ def test_prompts_demand_integer_minutes_and_show_example():
 
 
 def copilot_client_for(minutes_json):
-    item = '{"text": "Zorblax the quux"%s}' % minutes_json
-    return json_reply('{"steps": [%s, {"text": "Second", "estimated_minutes": 3}]}' % item)[0]
+    item = '{"text": "Zorblax the quux", "communication_type": "none"%s}' % minutes_json
+    return json_reply('{"steps": [%s, {"text": "Second", "estimated_minutes": 3, "communication_type": "none"}]}' % item)[0]
 
 
 MINUTES_CASES = {
@@ -281,7 +284,8 @@ def test_failure_warning_has_details_but_no_step_text(client, caplog):
     assert len(warnings) == 1
     w = warnings[0]
     assert "FirstMinutesOver5" in w and "first_minutes=8" in w and "count=2" in w
-    assert "['estimated_minutes', 'extra', 'text']" in w and "['estimated_minutes', 'text']" in w
+    assert "['communication_type', 'estimated_minutes', 'extra', 'text']" in w
+    assert "['communication_type', 'estimated_minutes', 'text']" in w
     assert "Zorblax" not in caplog.text and "Second" not in caplog.text
 
 
@@ -292,8 +296,70 @@ def test_openapi_has_ai_paths(client):
 
 
 def test_copilot_suggest_works_with_empty_history():
-    ai, log = json_reply('{"steps": [{"text": "a", "estimated_minutes": 1}]}')
+    ai, log = json_reply('{"steps": [{"text": "a", "estimated_minutes": 1, "communication_type": "none"}]}')
     ctx = make_context()
     ctx = type(ctx)(about_me=ctx.about_me, task=ctx.task, history=[])
-    assert ai.suggest_steps(ctx, "first") == [StepSuggestion("a", 1)]
+    assert ai.suggest_steps(ctx, "first") == [StepSuggestion("a", 1, "none")]
     assert "Return the JSON now." in log["prompts"][0]
+
+
+# ---- communication_type ----
+
+def steps_of(client, tid):
+    return client.get(f"/api/tasks/{tid}").json()["steps"]
+
+
+def test_fake_client_classifies_deterministically(client, fake):
+    tid = task(client)
+    r = client.post(f"/api/tasks/{tid}/ai/first-step")
+    assert [s["communication_type"] for s in r.json()["steps"]] == ["none", "phone_call", "in_person"]
+
+
+def test_ai_persists_communication_type(client):
+    use([S("Find number", 2), StepSuggestion("Call the shop", 5, "phone_call")])
+    tid = task(client)
+    r = client.post(f"/api/tasks/{tid}/ai/first-step")
+    assert [s["communication_type"] for s in r.json()["steps"]] == ["none", "phone_call"]
+
+
+@pytest.mark.parametrize("bad", [None, "", "video_call", "PHONE_CALL", 3])
+def test_invalid_classification_returns_502_and_saves_nothing(client, bad):
+    use([S("Find number", 2), StepSuggestion("Call the shop", 5, bad)])
+    tid = task(client)
+    r = client.post(f"/api/tasks/{tid}/ai/first-step")
+    assert r.status_code == 502
+    assert steps_of(client, tid) == [] and msgs(client, tid) == []
+
+
+def test_smaller_invalid_classification_saves_nothing(client):
+    tid = task(client)
+    client.post(f"/api/tasks/{tid}/steps", json={"text": "Phone them", "communication_type": "phone_call"})
+    use([StepSuggestion("Find number", 2, "email")])
+    assert client.post(f"/api/tasks/{tid}/ai/smaller").status_code == 502
+    assert len(steps_of(client, tid)) == 1 and msgs(client, tid) == []
+
+
+def test_smaller_keeps_existing_communication_types(client):
+    tid = task(client)
+    client.post(f"/api/tasks/{tid}/steps", json={"text": "Phone them", "communication_type": "phone_call"})
+    client.post(f"/api/tasks/{tid}/steps", json={"text": "Visit", "communication_type": "in_person"})
+    use([StepSuggestion("Find number", 2, "none")])
+    r = client.post(f"/api/tasks/{tid}/ai/smaller")
+    assert [s["communication_type"] for s in r.json()["steps"]] == ["none", "phone_call", "in_person"]
+
+
+def test_copilot_missing_communication_type_is_error():
+    ai, _ = json_reply('{"steps": [{"text": "a", "estimated_minutes": 1}, {"text": "b", "estimated_minutes": 1}]}')
+    got = ai.suggest_steps(make_context(), "first")
+    from first_step.ai.validation import validate_suggestions
+
+    with pytest.raises(AIError):
+        validate_suggestions("first", got)
+
+
+def test_prompts_describe_communication_type():
+    from first_step.ai.copilot import load_prompt
+
+    for name in ("steps_first.md", "steps_smaller.md"):
+        text = load_prompt(name)
+        assert '"communication_type"' in text and "phone_call" in text and "in_person" in text

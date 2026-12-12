@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import * as api from "../api";
-import type { Status, Task } from "../api";
+import type { CommunicationType, Status, Task } from "../api";
 import Chat from "../components/Chat";
 import { STATUS_LABELS } from "../labels";
 
@@ -37,6 +37,9 @@ export default function TaskDetail() {
   const [stepError, setStepError] = useState("");
   const addRef = useRef<HTMLInputElement>(null);
   const focusedOnce = useRef(false);
+
+  const [commSaving, setCommSaving] = useState<Record<number, CommunicationType>>({});
+  const [commError, setCommError] = useState("");
 
   const [ai, setAi] = useState<"first" | "smaller" | null>(null);
   const [chatReload, setChatReload] = useState(0);
@@ -93,6 +96,21 @@ export default function TaskDetail() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  }
+
+  async function changeCommunication(stepId: number, value: CommunicationType) {
+    setCommSaving((m) => ({ ...m, [stepId]: value }));
+    setCommError("");
+    try {
+      setTask(await api.updateStep(taskId, stepId, { communication_type: value }));
+    } catch (e) {
+      setCommError(api.errorText(e));
+    } finally {
+      setCommSaving((m) => {
+        const { [stepId]: _, ...rest } = m;
+        return rest;
+      });
     }
   }
 
@@ -306,6 +324,17 @@ export default function TaskDetail() {
                   <span className="step-text">{s.text}</span>
                   {s.estimated_minutes && <span className="muted"> ~{s.estimated_minutes} min</span>}
                   {next?.id === s.id && <span className="now"> ← now</span>}
+                  <select
+                    className="step-comm"
+                    aria-label={`Communication: ${s.text}`}
+                    value={commSaving[s.id] ?? s.communication_type}
+                    disabled={s.id in commSaving}
+                    onChange={(e) => changeCommunication(s.id, e.target.value as CommunicationType)}
+                  >
+                    <option value="none">None</option>
+                    <option value="phone_call">Phone Call</option>
+                    <option value="in_person">In Person</option>
+                  </select>
                   {!s.done && (
                     <button
                       className="small"
@@ -325,6 +354,8 @@ export default function TaskDetail() {
               ))}
             </ol>
           )}
+
+          {commError && <p className="error">{commError}</p>}
 
           <form className="row" onSubmit={submitStep} noValidate>
             <input

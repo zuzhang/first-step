@@ -15,6 +15,7 @@ export function makeStep(id: number, text: string, extra: Partial<Step> = {}): S
     estimated_minutes: null,
     done: false,
     done_at: null,
+    communication_type: "none",
     ...extra,
   };
 }

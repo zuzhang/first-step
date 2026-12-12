@@ -28,12 +28,12 @@ class FakeAIClient:
         if self._suggestions is not None:
             return self._suggestions
         if mode == "smaller":
-            return [StepSuggestion(f"[fake] Smaller: {context.task.next_step or ''}"[:200], 1)]
+            return [StepSuggestion(f"[fake] Smaller: {context.task.next_step or ''}"[:200], 1, "none")]
         title = context.task.title
         return [
-            StepSuggestion(f"[fake] Step 1 for {title}", 2),
-            StepSuggestion(f"[fake] Step 2 for {title}", 10),
-            StepSuggestion(f"[fake] Step 3 for {title}", None),
+            StepSuggestion(f"[fake] Step 1 for {title}", 2, "none"),
+            StepSuggestion(f"[fake] Step 2 for {title}", 10, "phone_call"),
+            StepSuggestion(f"[fake] Step 3 for {title}", None, "in_person"),
         ]
 
     def prep_pack(self, context: ChatContext) -> dict:

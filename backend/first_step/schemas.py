@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_
 from typing_extensions import Annotated, Literal
 
 TaskKind = Literal["general", "call"]
+CommunicationType = Literal["none", "phone_call", "in_person"]
 TaskStatus = Literal["not_started", "ready", "in_progress", "waiting", "done"]
 
 
@@ -56,15 +57,17 @@ class StepCreate(BaseModel):
     text: StepText
     estimated_minutes: Optional[Minutes] = None
     position: Optional[Annotated[int, Field(strict=True, ge=0)]] = None
+    communication_type: CommunicationType = "none"
 
 
 class StepPatch(BaseModel):
     text: Optional[StepText] = None
     estimated_minutes: Optional[Minutes] = None
+    communication_type: Optional[CommunicationType] = None
 
     @model_validator(mode="after")
     def _no_null_required(self):
-        _reject_null(self, ("text",))
+        _reject_null(self, ("text", "communication_type"))
         return self
 
 
@@ -75,6 +78,7 @@ class StepOut(BaseModel):
     estimated_minutes: Optional[int]
     done: bool
     done_at: Optional[str]
+    communication_type: CommunicationType
 
 
 class TaskOut(BaseModel):

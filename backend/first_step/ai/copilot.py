@@ -60,6 +60,7 @@ def parse_suggestions(text: str) -> List[StepSuggestion]:
             StepSuggestion(
                 text=item["text"],
                 estimated_minutes=_minutes_value(item.get("estimated_minutes")),
+                communication_type=item.get("communication_type"),
                 keys=tuple(item.keys()),
             )
             for item in data["steps"]

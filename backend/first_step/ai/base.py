@@ -49,6 +49,8 @@ class ChatContext:
 class StepSuggestion:
     text: str
     estimated_minutes: Optional[int]
+    # "none", "phone_call" or "in_person"; None means the provider omitted it (invalid).
+    communication_type: Optional[str] = None
     # Keys the provider received for this item; used only for diagnostics.
     keys: tuple = field(default=(), compare=False)
 
