@@ -68,22 +68,12 @@ def _task_out(rows: List[sqlite3.Row], conn: sqlite3.Connection) -> List[dict]:
             [row["id"] for row in rows],
         ):
             steps[s["task_id"]].append(_step_out(s))
-    with_pack = set()
-    if rows:
-        with_pack = {
-            r[0]
-            for r in conn.execute(
-                f"SELECT task_id FROM prep_packs WHERE task_id IN ({marks})",
-                [row["id"] for row in rows],
-            )
-        }
     out = []
     for row in rows:
         task_steps = steps[row["id"]]
         item = {k: row[k] for k in row.keys()}
         item["steps"] = task_steps
         item["next_step"] = next((s for s in task_steps if not s["done"]), None)
-        item["has_prep_pack"] = row["id"] in with_pack
         out.append(item)
     return out
 
@@ -186,10 +176,19 @@ def add_step(task_id: int, body: StepCreate, conn: sqlite3.Connection = Depends(
 def update_step(
     task_id: int, step_id: int, body: StepPatch, conn: sqlite3.Connection = Depends(get_conn)
 ):
-    _task_row(conn, task_id)
-    _step_row(conn, task_id, step_id)
     updates = body.model_dump(exclude_unset=True)
+    if "communication_type" in updates:
+        # Take the write lock first so the compare, revision bump and pack delete are atomic.
+        conn.execute("BEGIN IMMEDIATE")
+    _task_row(conn, task_id)
+    step = _step_row(conn, task_id, step_id)
     if updates:
+        if updates.get("communication_type", step["communication_type"]) != step["communication_type"]:
+            conn.execute(
+                "UPDATE steps SET communication_revision = communication_revision + 1 WHERE id = ?",
+                (step_id,),
+            )
+            conn.execute("DELETE FROM step_prep_packs WHERE step_id = ?", (step_id,))
         sets = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE steps SET {sets} WHERE id = ?", [*updates.values(), step_id])
         _touch(conn, task_id)

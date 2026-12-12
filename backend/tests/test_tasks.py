@@ -288,7 +288,7 @@ def test_migrations_idempotent(client):
     try:
         migrate(conn)
         migrate(conn)
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
         assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 1
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         assert names.count("tasks") == 1 and names.count("steps") == 1
@@ -306,7 +306,7 @@ def test_startup_twice_on_same_db(client):
     with TestClient(app) as again:
         assert len(again.get("/api/tasks").json()) == 1
     conn = sqlite3.connect(db_path())
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
     conn.close()
 
 
@@ -373,7 +373,7 @@ def test_migration_6_keeps_steps_and_is_idempotent(tmp_path):
     conn.commit()
     db.migrate(conn)
     db.migrate(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
     assert conn.execute("SELECT text, communication_type FROM steps").fetchall() == [("Old step", "none")]
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE steps SET communication_type = 'fax'")

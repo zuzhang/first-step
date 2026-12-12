@@ -2,7 +2,7 @@ from typing import Any, List, Optional
 
 from typing_extensions import Literal
 
-from .base import ChatContext, StepSuggestion
+from .base import ChatContext, PrepTarget, StepSuggestion
 
 
 class FakeAIClient:
@@ -13,6 +13,7 @@ class FakeAIClient:
         self._suggestions = suggestions
         self._pack = pack
         self.contexts: List[ChatContext] = []
+        self.targets: List[PrepTarget] = []
 
     def reply(self, context: ChatContext) -> str:
         last = context.history[-1].content if context.history else ""
@@ -36,19 +37,26 @@ class FakeAIClient:
             StepSuggestion(f"[fake] Step 3 for {title}", None, "in_person"),
         ]
 
-    def prep_pack(self, context: ChatContext) -> dict:
+    def prep_pack(self, context: ChatContext, target: PrepTarget) -> dict:
         self.contexts.append(context)
+        self.targets.append(target)
         if self._pack is not None:
             return self._pack
+        in_person = target.communication_type == "in_person"
+        opening = (
+            f"Hello, I am here about {target.step_text}."
+            if in_person
+            else f"Hello, I am calling about {target.step_text}."
+        )
         return {
             "have_ready": ["Your account number", "A pen and paper"],
-            "opening_line": f"Hello, I am calling about {context.task.title}.",
+            "opening_line": opening,
             "qa": [
                 {"they_ask": "Can I have your name?", "you_say": "My name is [your name]."},
                 {"they_ask": "What is the date of birth?", "you_say": "It is [date of birth]."},
             ],
             "backup_phrases": ["Could you repeat that, please?", "Can you spell that for me?"],
-            "no_call_option": None,
+            "no_call_option": None if in_person else "You may book on the website.",
             "glossary": [
                 {"term": "repeat", "note_en": "say it again", "note_zh": "重复"},
                 {"term": "voucher", "note_en": "a paper for a discount", "note_zh": "优惠券"},

@@ -103,6 +103,18 @@ MIGRATIONS = [
     ALTER TABLE steps ADD COLUMN communication_type TEXT NOT NULL DEFAULT 'none'
         CHECK (communication_type IN ('none', 'phone_call', 'in_person'))
     """,
+    """
+    ALTER TABLE steps ADD COLUMN communication_revision INTEGER NOT NULL DEFAULT 0;
+    DROP TABLE prep_packs;
+    CREATE TABLE step_prep_packs (
+        step_id INTEGER PRIMARY KEY REFERENCES steps(id) ON DELETE CASCADE,
+        communication_type TEXT NOT NULL CHECK (communication_type IN ('phone_call', 'in_person')),
+        communication_revision INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    """,
 ]
 
 

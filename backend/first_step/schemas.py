@@ -95,7 +95,6 @@ class TaskOut(BaseModel):
     completed_at: Optional[str]
     steps: List[StepOut]
     next_step: Optional[StepOut]
-    has_prep_pack: bool
 
 
 class PrepQa(BaseModel):
@@ -120,8 +119,10 @@ class PrepPack(BaseModel):
 
 class PrepPackIn(BaseModel):
     feedback: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = None
+    regenerate: bool = False
 
 
 class PrepPackOut(PrepPack):
+    communication_type: Literal["phone_call", "in_person"]
     created_at: str
     updated_at: str

@@ -266,18 +266,6 @@ export default function TaskDetail() {
             </p>
           )}
 
-          {task.kind === "call" && (
-            <section className="prep-box" aria-label="Call prep pack">
-              <h2>Call prep pack</h2>
-              <p className="muted">
-                Opening line, likely questions, backup phrases, info to have ready.
-              </p>
-              <Link className="button" to={`/tasks/${task.id}/prep`}>
-                Open prep pack
-              </Link>
-            </section>
-          )}
-
           <section className="next-box" aria-label="Next step">
             <p className="label">Next step</p>
             {task.steps.length === 0 ? (
@@ -313,6 +301,13 @@ export default function TaskDetail() {
                 <button disabled={busy} onClick={() => runAi("smaller")}>
                   {ai === "smaller" ? "Thinking…" : "Make it smaller"}
                 </button>
+                {next!.communication_type !== "none" && (
+                  <p>
+                    <Link className="button" to={`/tasks/${task.id}/steps/${next!.id}/prep`}>
+                      Open Prep Pack
+                    </Link>
+                  </p>
+                )}
               </>
             )}
           </section>

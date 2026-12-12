@@ -36,7 +36,6 @@ export function makeTask(id: number, title: string, extra: Partial<Task> = {}): 
     completed_at: null,
     steps,
     next_step: steps.find((s) => !s.done) ?? null,
-    has_prep_pack: false,
     ...extra,
   };
 }

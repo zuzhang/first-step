@@ -26,7 +26,6 @@ export interface Task {
   completed_at: string | null;
   steps: Step[];
   next_step: Step | null;
-  has_prep_pack: boolean;
 }
 
 export interface TaskPatch {
@@ -136,20 +135,27 @@ export interface PrepPack {
   backup_phrases: string[];
   no_call_option: string | null;
   glossary: { term: string; note_en: string; note_zh: string }[];
+  communication_type: "phone_call" | "in_person";
   created_at: string;
   updated_at: string;
 }
 
-export async function getPrepPack(taskId: number): Promise<PrepPack | null> {
+export const NO_PREP_PACK = "No prep pack";
+
+/** Resolves to null only for the explicit "no pack saved yet" answer; other errors are thrown. */
+export async function getPrepPack(taskId: number, stepId: number): Promise<PrepPack | null> {
   try {
-    return await request<PrepPack>("GET", `/tasks/${taskId}/prep-pack`);
+    return await request<PrepPack>("GET", `/tasks/${taskId}/steps/${stepId}/prep-pack`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
+    if (e instanceof ApiError && e.status === 404 && e.message === NO_PREP_PACK) return null;
     throw e;
   }
 }
-export const generatePrepPack = (taskId: number, feedback?: string) =>
-  request<PrepPack>("POST", `/tasks/${taskId}/prep-pack`, feedback ? { feedback } : undefined);
+export const generatePrepPack = (
+  taskId: number,
+  stepId: number,
+  options?: { feedback?: string; regenerate?: boolean },
+) => request<PrepPack>("POST", `/tasks/${taskId}/steps/${stepId}/prep-pack`, options);
 
 export interface TimeSlot {
   id: number;

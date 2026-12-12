@@ -1,81 +1,109 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import * as api from "../api";
-import type { PrepPack, Task } from "../api";
+import type { PrepPack, Step, Task } from "../api";
 import GlossaryText, { GlossaryEntry } from "../components/GlossaryText";
 
-const GENERATING = "Preparing your call… (about 10 seconds)";
+const INELIGIBLE = "This step is no longer the current step that needs a conversation.";
 
 export default function PrepPackPage() {
-  const { id } = useParams();
-  const taskId = Number(id);
+  const params = useParams();
+  const taskId = Number(params.taskId);
+  const stepId = Number(params.stepId);
+  const key = `${taskId}:${stepId}`;
   const [task, setTask] = useState<Task | null>(null);
+  const [step, setStep] = useState<Step | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [ineligible, setIneligible] = useState(false);
   const [pack, setPack] = useState<PrepPack | null>(null);
   const [generating, setGenerating] = useState(false);
   const [firstFailed, setFirstFailed] = useState(false);
   const [error, setError] = useState("");
-  const [callMode, setCallMode] = useState(false);
+  const [talkMode, setTalkMode] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [tip, setTip] = useState<GlossaryEntry | null>(null);
   const [feedback, setFeedback] = useState("");
-  const inFlight = useRef(false);
+  // The target currently shown, and the target with a request in flight.
+  const current = useRef<string | null>(null);
+  const inFlight = useRef<string | null>(null);
 
-  async function generate(isFirst: boolean, note = "") {
-    if (inFlight.current) return;
-    inFlight.current = true;
+  async function generate(forKey: string, isFirst: boolean, note = "") {
+    if (inFlight.current === forKey) return;
+    inFlight.current = forKey;
     setGenerating(true);
     setError("");
     setFirstFailed(false);
     try {
-      setPack(await (note ? api.generatePrepPack(taskId, note) : api.generatePrepPack(taskId)));
+      const result = await (isFirst
+        ? api.generatePrepPack(taskId, stepId)
+        : api.generatePrepPack(taskId, stepId, { regenerate: true, ...(note ? { feedback: note } : {}) }));
+      if (current.current !== forKey) return;
+      setPack(result);
       if (note) setFeedback("");
       setChecked(new Set());
       setTip(null);
-    } catch {
-      if (isFirst) setFirstFailed(true);
+    } catch (e) {
+      if (current.current !== forKey) return;
+      if (e instanceof api.ApiError && e.status === 409) {
+        setPack(null);
+        setIneligible(true);
+      } else if (isFirst) setFirstFailed(true);
       else setError("Could not make a new prep pack. Your current one is kept.");
     } finally {
-      inFlight.current = false;
-      setGenerating(false);
+      if (inFlight.current === forKey) inFlight.current = null;
+      if (current.current === forKey) setGenerating(false);
     }
   }
 
   useEffect(() => {
     let cancelled = false;
+    current.current = key;
     setTask(null);
+    setStep(null);
     setPack(null);
     setNotFound(false);
+    setIneligible(false);
+    setGenerating(false);
+    setFirstFailed(false);
+    setError("");
+    setFeedback("");
+    setTalkMode(false);
+    setChecked(new Set());
+    setTip(null);
     (async () => {
       try {
         const t = await api.getTask(taskId);
         if (cancelled) return;
         setTask(t);
-        if (t.kind !== "call") return;
-        const existing = await api.getPrepPack(taskId);
+        const s = t.steps.find((x) => x.id === stepId);
+        if (!s) return setNotFound(true);
+        setStep(s);
+        if (s.communication_type === "none" || t.next_step?.id !== s.id) return setIneligible(true);
+        const existing = await api.getPrepPack(taskId, stepId);
         if (cancelled) return;
         if (existing) setPack(existing);
-        else await generate(true);
+        else await generate(key, true);
       } catch (e) {
-        if (!cancelled) {
-          if (e instanceof api.ApiError && e.status === 404) setNotFound(true);
-          else setError(api.errorText(e));
-        }
+        if (cancelled) return;
+        if (e instanceof api.ApiError && e.status === 409) setIneligible(true);
+        else if (e instanceof api.ApiError && e.status === 404) setNotFound(true);
+        else setError(api.errorText(e));
       }
     })();
     return () => {
       cancelled = true;
+      current.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId]);
+  }, [key]);
 
   const back = <Link to={`/tasks/${taskId}`}>← Back to task</Link>;
 
   if (notFound) {
     return (
       <>
-        <p>Task not found</p>
-        <Link to="/tasks">← All tasks</Link>
+        <p>{task ? "Step not found" : "Task not found"}</p>
+        {task ? back : <Link to="/tasks">← All tasks</Link>}
       </>
     );
   }
@@ -87,30 +115,34 @@ export default function PrepPackPage() {
       </>
     );
   }
-  if (task.kind !== "call") {
+  if (ineligible || !step) {
     return (
       <>
         {back}
-        <p>Prep packs are for call tasks.</p>
+        <p>{INELIGIBLE}</p>
       </>
     );
   }
 
+  const inPerson = step.communication_type === "in_person";
   const glossary = pack?.glossary ?? [];
   const text = (value: string) => <GlossaryText text={value} glossary={glossary} onTerm={setTip} />;
   const allReady = pack && pack.have_ready.length > 0 && checked.size === pack.have_ready.length;
 
   return (
-    <div className={`prep-page${callMode ? " call-mode" : ""}`}>
+    <div className={`prep-page${talkMode ? " call-mode" : ""}`}>
       {back}
       <header className="prep-header">
         <h1>Prep pack · {task.title}</h1>
+        <p className="muted">
+          {inPerson ? "In person" : "Phone call"}: {step.text}
+        </p>
         <div className="prep-toggle">
-          <button aria-pressed={callMode} onClick={() => setCallMode((v) => !v)}>
-            Call mode
+          <button aria-pressed={talkMode} onClick={() => setTalkMode((v) => !v)}>
+            Conversation mode
           </button>
         </div>
-        {!callMode && (
+        {!talkMode && (
           <div className="prep-feedback-row">
             <label className="feedback">
               What should change? (optional)
@@ -122,7 +154,7 @@ export default function PrepPackPage() {
                 onChange={(e) => setFeedback(e.target.value)}
               />
             </label>
-            <button disabled={generating || !pack} onClick={() => void generate(false, feedback.trim())}>
+            <button disabled={generating || !pack} onClick={() => void generate(key, false, feedback.trim())}>
               {generating && pack ? "Thinking…" : "Regenerate"}
             </button>
           </div>
@@ -134,13 +166,15 @@ export default function PrepPackPage() {
           {error}
         </p>
       )}
-      {generating && !pack && <p className="muted">{GENERATING}</p>}
+      {generating && !pack && (
+        <p className="muted">{inPerson ? "Preparing your conversation…" : "Preparing your call…"} (about 10 seconds)</p>
+      )}
       {firstFailed && !pack && (
         <>
           <p className="error" role="alert">
-            Could not prepare the call. Try again.
+            {inPerson ? "Could not prepare the conversation. Try again." : "Could not prepare the call. Try again."}
           </p>
-          <button className="primary" onClick={() => void generate(true)}>
+          <button className="primary" onClick={() => void generate(key, true)}>
             Try again
           </button>
         </>
@@ -154,7 +188,7 @@ export default function PrepPackPage() {
             </p>
           )}
 
-          {!callMode && pack.have_ready.length > 0 && (
+          {!talkMode && pack.have_ready.length > 0 && (
             <section>
               <h2>Have ready</h2>
               <ul className="checklist">
@@ -177,7 +211,7 @@ export default function PrepPackPage() {
                   </li>
                 ))}
               </ul>
-              {allReady && <p className="ok">All ready. You can call now.</p>}
+              {allReady && <p className="ok">{inPerson ? "All ready. You can start now." : "All ready. You can call now."}</p>}
             </section>
           )}
 
@@ -207,7 +241,7 @@ export default function PrepPackPage() {
             </ul>
           </section>
 
-          {!callMode && pack.no_call_option && (
+          {!talkMode && !inPerson && pack.no_call_option && (
             <section>
               <h2>No call needed?</h2>
               <p>{text(pack.no_call_option)}</p>

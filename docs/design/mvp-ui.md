@@ -13,7 +13,7 @@ Reference for the MVP screens. All UI text is in English. All example data below
 - Quick add: one text input ("What have you been putting off?") + Add button. Enter submits. Title only.
 - Tasks grouped by status, in this order, each group collapsible with a count:
   1. Ready to start  2. In progress  3. Not started  4. Waiting on others
-- Each card: icon by kind, title, "Next: <next step text>" (or "No first step yet"), chips (~N min, Call, Prep pack ready, Monthly, Due <date>, Follow up <date>).
+- Each card: icon by kind, title, "Next: <next step text>" (or "No first step yet"), chips (~N min, Call, Monthly, Due <date>, Follow up <date>).
 - One primary button per card, depends on status:
   - Not started → "Get first step"
   - Ready to start → "Start"
@@ -28,22 +28,24 @@ Reference for the MVP screens. All UI text is in English. All example data below
     - Done: completes the step, shows the next one; status becomes In progress.
     - Make it smaller: inserts a smaller step before the current one.
     - Not now: asks when (Lunch / Tonight / Tomorrow) and follows up once.
-  - Call prep pack entry (call tasks only): "Open prep pack".
+  - Prep pack entry: "Open Prep Pack", shown only when the current (first unfinished) step's communication type is Phone Call or In Person, whatever the task kind. Opens `/tasks/:taskId/steps/:stepId/prep`.
   - Steps list: done steps struck through, current step marked "← now".
   - Status dropdown: Not started / Ready to start / In progress / Waiting on others / Done.
 - Right column: chat for this task only. Input placeholder "Tell me what happened, or ask for help…". Reporting a result (e.g., "Booked for Tuesday 3 pm") updates the task and next step.
 
-## 3. Call prep pack
-- Header "Prep pack · <task>" + "Call mode" toggle.
-- Sections, in call order:
-  1. Have ready: checklist (e.g., insurance card, date of birth, 2–3 times that work). When all checked: "All ready. You can call now."
-  2. Opening line.
-  3. They may ask → You say (question in muted text, answer in larger text).
+## 3. Prep pack (per step)
+- One saved pack per step, only for steps whose communication type is Phone Call or In Person and that are the task's current step. Changing the step's communication type deletes its pack; switching back does not restore it.
+- Opening the page reads the saved pack first; it generates one automatically only when none exists. Regenerate (with optional "What should change?" feedback) replaces it; if that fails, the current pack is kept. If the step stops being the current communication step, the page shows a short message and a link back to the task instead of a pack.
+- Header "Prep pack · <task>", the step text with its channel, and a "Conversation mode" toggle.
+- Sections, in conversation order:
+  1. Have ready: checklist (e.g., a card, a document, 2–3 times that work). When all checked: "All ready. You can call now." (phone) or "All ready. You can start now." (in person).
+  2. Opening line (phone: suits a call; in person: how to approach the person and explain the purpose).
+  3. They may ask → You say (question in muted text, answer in larger text); the last item confirms the outcome.
   4. If you get lost: backup phrases ("Sorry, could you say that again slowly?", "Could you spell that, please?", "Can I confirm: …?").
-  5. No call needed?: suggest online booking or email if available.
+  5. No call needed?: phone packs only; suggests online booking or email if available.
 - English only. Hard words are tappable (dashed underline); tap shows a note in simple English + Chinese, e.g. "confirm = check it is correct (确认)".
 - Personal details use placeholders like [insurance name] until filled from the shared profile.
-- Call mode: hides checklist and alternatives, shows only what to say, larger font.
+- Conversation mode (both channels): hides the checklist, alternatives, feedback and Regenerate; shows only what to say, larger font.
 
 ## 4. Today's plan
 - Generated automatically every morning. "Re-plan" button regenerates.

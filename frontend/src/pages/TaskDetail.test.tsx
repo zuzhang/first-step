@@ -225,17 +225,27 @@ describe("task detail", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows the prep pack box only for call tasks", async () => {
-    open(makeTask(1, "Call the sample clinic", { kind: "call" }));
-    expect(await screen.findByText("Call prep pack")).toBeInTheDocument();
-    expect(screen.getByText("Opening line, likely questions, backup phrases, info to have ready.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open prep pack" })).toHaveAttribute("href", "/tasks/1/prep");
+  it("offers Open Prep Pack only for a current communication step, whatever the task kind", async () => {
+    open(makeTask(1, "Plain task", { steps: [makeStep(7, "Ask at the desk", { communication_type: "in_person" })] }));
+    expect(await screen.findByRole("link", { name: "Open Prep Pack" })).toHaveAttribute("href", "/tasks/1/steps/7/prep");
+    expect(screen.queryByText("Call prep pack")).not.toBeInTheDocument();
   });
 
-  it("hides the prep pack box for general tasks", async () => {
-    open(makeTask(1, "Plain task"));
-    await screen.findByRole("heading", { name: "Plain task" });
+  it("hides Open Prep Pack for a none step, even on a call task", async () => {
+    open(makeTask(1, "Call the sample clinic", { kind: "call", steps: [makeStep(7, "Find the number")] }));
+    await screen.findByText("Find the number", { selector: ".next-text" });
+    expect(screen.queryByRole("link", { name: "Open Prep Pack" })).not.toBeInTheDocument();
     expect(screen.queryByText("Call prep pack")).not.toBeInTheDocument();
+  });
+
+  it("hides Open Prep Pack when only a later step needs a conversation", async () => {
+    open(
+      makeTask(1, "Plain task", {
+        steps: [makeStep(7, "Find the number"), makeStep(8, "Dial it", { communication_type: "phone_call" })],
+      }),
+    );
+    await screen.findByText("Find the number", { selector: ".next-text" });
+    expect(screen.queryByRole("link", { name: "Open Prep Pack" })).not.toBeInTheDocument();
   });
 
   describe("step communication selector", () => {

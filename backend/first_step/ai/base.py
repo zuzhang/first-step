@@ -55,6 +55,14 @@ class StepSuggestion:
     keys: tuple = field(default=(), compare=False)
 
 
+@dataclass(frozen=True)
+class PrepTarget:
+    """The step to prepare for and how the person will talk to someone."""
+
+    step_text: str
+    communication_type: str  # "phone_call" or "in_person"
+
+
 class AIClient(Protocol):
     def reply(self, context: ChatContext) -> str: ...
 
@@ -62,4 +70,4 @@ class AIClient(Protocol):
         self, context: ChatContext, mode: Literal["first", "smaller"]
     ) -> List[StepSuggestion]: ...
 
-    def prep_pack(self, context: ChatContext) -> dict: ...
+    def prep_pack(self, context: ChatContext, target: PrepTarget) -> dict: ...

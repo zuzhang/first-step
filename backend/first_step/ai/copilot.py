@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, List, Optional
 
-from .base import AIError, ChatContext, StepSuggestion
+from .base import AIError, ChatContext, PrepTarget, StepSuggestion
 
 PROVIDER = "copilot"
 TIMEOUT_SECONDS = 90.0
@@ -71,6 +71,7 @@ def parse_suggestions(text: str) -> List[StepSuggestion]:
 
 def build_prompt(context: ChatContext, closing: str = "Reply to the new message.",
     last_is_new_message: bool = True,
+    target: Optional[PrepTarget] = None,
 ) -> str:
     """Everything the model needs for one call, built fresh from the context."""
     task = context.task
@@ -90,6 +91,13 @@ def build_prompt(context: ChatContext, closing: str = "Reply to the new message.
     else:
         lines.append("(none yet)")
     lines.append(f"Next step: {task.next_step or '(none)'}")
+    if target is not None:
+        lines += [
+            "",
+            "## Conversation to prepare",
+            f"Step: {target.step_text}",
+            f"Communication type: {target.communication_type}",
+        ]
     lines += ["", "## Conversation so far (oldest first)"]
     if last_is_new_message:
         past, new = context.history[:-1], context.history[-1].content
@@ -140,8 +148,10 @@ class CopilotAIClient:
         text = self._call(f"steps_{mode}", load_prompt(STEPS_PROMPTS[mode]), prompt)
         return parse_suggestions(text)
 
-    def prep_pack(self, context: ChatContext) -> dict:
-        prompt = build_prompt(context, closing="Return the JSON now.", last_is_new_message=False)
+    def prep_pack(self, context: ChatContext, target: PrepTarget) -> dict:
+        prompt = build_prompt(
+            context, closing="Return the JSON now.", last_is_new_message=False, target=target
+        )
         return parse_prep_pack(self._call("prep_pack", load_prompt("prep_pack.md"), prompt))
 
     def _call(self, operation: str, system_prompt: str, prompt: str) -> str:
