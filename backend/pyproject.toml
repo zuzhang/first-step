@@ -5,14 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "first_step"
 version = "0.1.0"
-requires-python = ">=3.9"
-dependencies = ["fastapi", "uvicorn"]
+requires-python = ">=3.11"
+dependencies = ["fastapi", "uvicorn", "github-copilot-sdk>=1.0.28,<2"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
 
 [tool.setuptools]
 packages = ["first_step", "first_step.ai"]
+
+[tool.setuptools.package-data]
+"first_step.ai" = ["prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

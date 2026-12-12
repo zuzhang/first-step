@@ -2,7 +2,9 @@ import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import * as api from "../api";
 import type { Message } from "../api";
 
-const FAILED = "The assistant could not reply. Your message was saved.";
+const REPLY_FAILED = "The assistant could not reply. Your message was saved.";
+const NOT_SENT = "Could not reach the app. Your message was not sent.";
+const REJECTED = "Could not send the message.";
 
 export default function Chat({ taskId }: { taskId: number }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -52,9 +54,16 @@ export default function Chat({ taskId }: { taskId: number }) {
         user_message,
         assistant_message,
       ]);
-    } catch {
-      // The server saves the user's message before asking the AI, so keep it on screen.
-      setError(FAILED);
+    } catch (e) {
+      const status = e instanceof api.ApiError ? e.status : 0;
+      if (status === 502) {
+        // The server saves the user's message before asking the AI, so keep it on screen.
+        setError(REPLY_FAILED);
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== pending.id));
+        setDraft(content);
+        setError(status === 0 ? NOT_SENT : REJECTED);
+      }
     } finally {
       sendingRef.current = false;
       setSending(false);

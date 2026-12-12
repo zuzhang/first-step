@@ -3,12 +3,12 @@
 A personal, local-only Mac app that helps me actually start life tasks I procrastinate on (phone calls, appointments, first-time chores). API-first: a Python FastAPI + SQLite backend and a React + Vite + TypeScript frontend, so a mobile client can reuse the same API later.
 
 ## Prerequisites
-- Python 3.9+
+- Python 3.11+ (e.g. `brew install python@3.12`)
 - Node.js 18+ and npm
 
 ## Setup
 ```sh
-python3 -m venv backend/.venv
+python3.12 -m venv backend/.venv
 backend/.venv/bin/pip install -e "backend[dev]"
 npm --prefix frontend install
 ```
@@ -23,6 +23,13 @@ Ctrl+C stops both servers.
 ```sh
 scripts/test.sh
 ```
+
+## Real AI (optional)
+The default provider is a fake one. To use GitHub Copilot (needs the Copilot CLI logged in; no token is stored):
+```sh
+FIRST_STEP_AI_PROVIDER=copilot scripts/dev.sh
+```
+Optional: `FIRST_STEP_AI_MODEL=<model id>`; unset uses the Copilot default.
 
 ## Defaults
 - Backend API: http://127.0.0.1:8710 (`FIRST_STEP_API_PORT`); docs at `/api/docs`

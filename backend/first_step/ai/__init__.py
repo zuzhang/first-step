@@ -20,6 +20,10 @@ def get_ai_client() -> AIClient:
     provider = os.environ.get("FIRST_STEP_AI_PROVIDER", "fake")
     if provider == "fake":
         return FakeAIClient()
+    if provider == "copilot":
+        from .copilot import from_env
+
+        return from_env()
     raise AIConfigError(
-        f"Unsupported FIRST_STEP_AI_PROVIDER {provider!r}. Only 'fake' is supported."
+        f"Unsupported FIRST_STEP_AI_PROVIDER {provider!r}. Supported: 'fake', 'copilot'."
     )

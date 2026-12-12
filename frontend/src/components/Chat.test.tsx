@@ -123,4 +123,24 @@ describe("chat", () => {
     expect(screen.getByText("help me start")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("network error: removes the message, restores the input, says it was not sent", async () => {
+    const box = await openChat();
+    mocked.sendMessage.mockRejectedValue(new ApiError(0, "Network error"));
+    await userEvent.type(box, "help me start{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not reach the app. Your message was not sent.",
+    );
+    expect(box).toHaveValue("help me start");
+    expect(screen.queryByText("help me start", { selector: ".msg" })).not.toBeInTheDocument();
+  });
+
+  it("other HTTP error: shows a generic message and restores the input", async () => {
+    const box = await openChat();
+    mocked.sendMessage.mockRejectedValue(new ApiError(422, "Invalid"));
+    await userEvent.type(box, "help me start{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not send the message.");
+    expect(box).toHaveValue("help me start");
+    expect(screen.queryByText("help me start", { selector: ".msg" })).not.toBeInTheDocument();
+  });
 });
