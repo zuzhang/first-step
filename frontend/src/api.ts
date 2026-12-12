@@ -95,6 +95,9 @@ export const completeStep = (id: number, stepId: number) =>
 export const deleteStep = (id: number, stepId: number) =>
   request<void>("DELETE", `/tasks/${id}/steps/${stepId}`);
 
+export const getFirstStep = (id: number) => request<Task>("POST", `/tasks/${id}/ai/first-step`);
+export const makeSmaller = (id: number) => request<Task>("POST", `/tasks/${id}/ai/smaller`);
+
 export interface Message {
   id: number;
   task_id: number;

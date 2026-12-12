@@ -4,12 +4,13 @@ import * as api from "../api";
 import type { Status, Task } from "../api";
 import { STATUS_LABELS, shortDate } from "../labels";
 
+const AI_FAILED = "The assistant could not suggest a step. Try again or add one yourself.";
 const GROUPS: Status[] = ["ready", "in_progress", "not_started", "waiting"];
 
 function buttonLabel(task: Task): string {
   switch (task.status) {
     case "not_started":
-      return "Add first step";
+      return "Get first step";
     case "ready":
       return "Start";
     case "in_progress":
@@ -94,7 +95,17 @@ export default function TaskList() {
     const path = `/tasks/${task.id}`;
     switch (task.status) {
       case "not_started":
-        navigate(path, { state: { focusAddStep: true } });
+        void act(task.id, async () => {
+          try {
+            return await api.getFirstStep(task.id);
+          } catch (err) {
+            if (err instanceof api.ApiError && err.status === 409) return api.getTask(task.id);
+            if (err instanceof api.ApiError && err.status === 502) {
+              throw new Error(AI_FAILED);
+            }
+            throw err;
+          }
+        });
         break;
       case "ready":
         void act(task.id, async () => {
@@ -214,7 +225,9 @@ export default function TaskList() {
                       primary(task);
                     }}
                   >
-                    {buttonLabel(task)}
+                    {busy.has(task.id) && task.status === "not_started"
+                      ? "Thinking…"
+                      : buttonLabel(task)}
                   </button>
                 </article>
               ))}

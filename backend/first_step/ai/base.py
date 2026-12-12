@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 
 from typing_extensions import Literal, Protocol
@@ -45,5 +45,17 @@ class ChatContext:
     history: List[ChatMessage]
 
 
+@dataclass(frozen=True)
+class StepSuggestion:
+    text: str
+    estimated_minutes: Optional[int]
+    # Keys the provider received for this item; used only for diagnostics.
+    keys: tuple = field(default=(), compare=False)
+
+
 class AIClient(Protocol):
     def reply(self, context: ChatContext) -> str: ...
+
+    def suggest_steps(
+        self, context: ChatContext, mode: Literal["first", "smaller"]
+    ) -> List[StepSuggestion]: ...

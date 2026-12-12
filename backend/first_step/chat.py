@@ -6,8 +6,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
 from typing_extensions import Annotated
 
-from .ai import AIClient, ChatContext, ChatMessage, StepInfo, TaskSnapshot, get_ai_client
-from .tasks import _one, _task_row, get_conn, now
+from .ai import (
+    AIClient,
+    AIError,
+    ChatContext,
+    ChatMessage,
+    StepInfo,
+    TaskSnapshot,
+    get_ai_client,
+    validate_suggestions,
+)
+from .schemas import TaskOut
+from .tasks import _one, _task_row, _touch, get_conn, now
 
 logger = logging.getLogger("first_step")
 
@@ -119,3 +129,68 @@ def post_message(
 
     assistant_message = _insert_message(conn, task_id, "assistant", reply)
     return {"user_message": user_message, "assistant_message": assistant_message}
+
+
+def _minutes(s) -> str:
+    return f" (~{s.estimated_minutes} min)" if s.estimated_minutes else ""
+
+
+def _suggest(conn: sqlite3.Connection, ai: AIClient, task_id: int, mode: str, next_step):
+    try:
+        return validate_suggestions(mode, ai.suggest_steps(_context(conn, task_id), mode), next_step)
+    except Exception as e:  # any provider or validation failure; log only the error type
+        if not str(e).startswith("InvalidSuggestions:"):  # those are logged in detail by validation
+            logger.warning(
+                "AI suggestion failed: %s%s",
+                type(e).__name__,
+                f" ({e})" if isinstance(e, AIError) else "",
+            )
+        raise HTTPException(502, "AI suggestion failed")
+
+
+def _insert_step(conn: sqlite3.Connection, task_id: int, position: int, text: str, minutes) -> None:
+    conn.execute(
+        "UPDATE steps SET position = position + 1 WHERE task_id = ? AND position >= ?",
+        (task_id, position),
+    )
+    conn.execute(
+        "INSERT INTO steps (task_id, position, text, estimated_minutes, created_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (task_id, position, text, minutes, now()),
+    )
+
+
+@router.post("/tasks/{task_id}/ai/first-step", response_model=TaskOut)
+def ai_first_step(
+    task_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    ai: AIClient = Depends(get_ai_client),
+):
+    task = _one(conn, task_id)
+    if task["next_step"] is not None:
+        raise HTTPException(409, "Task already has a next step")
+    suggestions = _suggest(conn, ai, task_id, "first", None)
+    position = len(task["steps"])
+    for i, s in enumerate(suggestions):
+        _insert_step(conn, task_id, position + i, s.text, s.estimated_minutes)
+    _touch(conn, task_id, **({"status": "ready"} if task["status"] == "not_started" else {}))
+    lines = "\n".join(f"{i}. {s.text}{_minutes(s)}" for i, s in enumerate(suggestions, 1))
+    _insert_message(conn, task_id, "assistant", f"Added steps:\n{lines}")
+    return _one(conn, task_id)
+
+
+@router.post("/tasks/{task_id}/ai/smaller", response_model=TaskOut)
+def ai_smaller(
+    task_id: int,
+    conn: sqlite3.Connection = Depends(get_conn),
+    ai: AIClient = Depends(get_ai_client),
+):
+    task = _one(conn, task_id)
+    current = task["next_step"]
+    if current is None:
+        raise HTTPException(409, "No current step")
+    (s,) = _suggest(conn, ai, task_id, "smaller", current["text"])
+    _insert_step(conn, task_id, current["position"], s.text, s.estimated_minutes)
+    _touch(conn, task_id)
+    _insert_message(conn, task_id, "assistant", f"Made it smaller: {s.text}{_minutes(s)}")
+    return _one(conn, task_id)

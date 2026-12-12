@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api";
+import type { Task } from "../api";
 import { makeStep, makeTask, mocked, renderApp } from "../testUtils";
 
 const card = (title: string) => screen.getByText(title).closest("article") as HTMLElement;
@@ -72,7 +73,7 @@ describe("task list", () => {
     expect(within(card("Mow the sample lawn")).getByRole("button", { name: "Done" })).toBeInTheDocument();
     const c3 = within(card("Plain task"));
     expect(c3.getByText("No first step yet")).toBeInTheDocument();
-    expect(c3.getByRole("button", { name: "Add first step" })).toBeInTheDocument();
+    expect(c3.getByRole("button", { name: "Get first step" })).toBeInTheDocument();
     const c4 = within(card("Parcel task"));
     expect(c4.getByText("Follow up Jan 9")).toBeInTheDocument();
     expect(c4.getByRole("button", { name: "Update" })).toBeInTheDocument();
@@ -139,14 +140,30 @@ describe("task list", () => {
     expect(await screen.findByText(/Nothing here/)).toBeInTheDocument();
   });
 
-  it("Add first step opens detail with the add-step input focused", async () => {
+  it("Get first step calls the API and the card moves to Ready to start", async () => {
     const t = makeTask(1, "Plain task");
     mocked.listTasks.mockResolvedValue([t]);
-    mocked.getTask.mockResolvedValue(t);
     renderApp();
-    await userEvent.click(await screen.findByRole("button", { name: "Add first step" }));
-    const input = await screen.findByLabelText("New step");
-    expect(input).toHaveFocus();
+    let finish: (v: Task) => void = () => {};
+    mocked.getFirstStep.mockReturnValue(new Promise<Task>((r) => (finish = r)));
+    await userEvent.click(await screen.findByRole("button", { name: "Get first step" }));
+    expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled();
+    finish(makeTask(1, "Plain task", { status: "ready", steps: [makeStep(1, "Find the form")] }));
+    expect(await screen.findByText("Ready to start")).toBeInTheDocument();
+    expect(screen.getByText("Next: Find the form")).toBeInTheDocument();
+    expect(mocked.getFirstStep).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole("heading", { name: "Plain task" })).not.toBeInTheDocument();
+  });
+
+  it("Get first step shows the failure message on 502", async () => {
+    mocked.listTasks.mockResolvedValue([makeTask(1, "Plain task")]);
+    renderApp();
+    mocked.getFirstStep.mockRejectedValue(new ApiError(502, "AI suggestion failed"));
+    await userEvent.click(await screen.findByRole("button", { name: "Get first step" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The assistant could not suggest a step. Try again or add one yourself.",
+    );
+    expect(screen.getByRole("button", { name: "Get first step" })).toBeEnabled();
   });
 
   it("clicking the card opens the detail page", async () => {

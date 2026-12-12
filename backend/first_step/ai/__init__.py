@@ -1,6 +1,7 @@
 import os
 
-from .base import AIClient, AIConfigError, AIError, ChatContext, ChatMessage, StepInfo, TaskSnapshot
+from .base import AIClient, AIConfigError, AIError, ChatContext, ChatMessage, StepInfo, StepSuggestion, TaskSnapshot
+from .validation import validate_suggestions
 from .fake import FakeAIClient
 
 __all__ = [
@@ -10,7 +11,9 @@ __all__ = [
     "ChatContext",
     "ChatMessage",
     "StepInfo",
+    "StepSuggestion",
     "TaskSnapshot",
+    "validate_suggestions",
     "get_ai_client",
 ]
 

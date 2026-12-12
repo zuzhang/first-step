@@ -38,6 +38,9 @@ export default function TaskDetail() {
   const addRef = useRef<HTMLInputElement>(null);
   const focusedOnce = useRef(false);
 
+  const [ai, setAi] = useState<"first" | "smaller" | null>(null);
+  const [chatReload, setChatReload] = useState(0);
+
   const [estimate, setEstimate] = useState("");
   const [confirming, setConfirming] = useState(false);
 
@@ -90,6 +93,35 @@ export default function TaskDetail() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  }
+
+  async function runAi(kind: "first" | "smaller") {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setAi(kind);
+    setError("");
+    try {
+      setTask(await (kind === "first" ? api.getFirstStep(taskId) : api.makeSmaller(taskId)));
+      setChatReload((n) => n + 1);
+    } catch (e) {
+      const status = e instanceof api.ApiError ? e.status : 0;
+      if (status === 409) {
+        try {
+          setTask(await api.getTask(taskId));
+        } catch (err) {
+          setError(api.errorText(err));
+        }
+      } else if (status === 502) {
+        setError("The assistant could not suggest a step. Try again or add one yourself.");
+      } else {
+        setError(api.errorText(e));
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setAi(null);
     }
   }
 
@@ -219,7 +251,12 @@ export default function TaskDetail() {
           <section className="next-box" aria-label="Next step">
             <p className="label">Next step</p>
             {task.steps.length === 0 ? (
-              <p>No first step yet. What is the smallest thing you could do first?</p>
+              <>
+                <p>No first step yet. What is the smallest thing you could do first?</p>
+                <button className="primary" disabled={busy} onClick={() => runAi("first")}>
+                  {ai === "first" ? "Thinking…" : "Get first step"}
+                </button>
+              </>
             ) : allDone ? (
               <>
                 <p>All steps done</p>
@@ -228,6 +265,9 @@ export default function TaskDetail() {
                     Finish task
                   </button>
                 )}
+                <button disabled={busy} onClick={() => runAi("first")}>
+                  {ai === "first" ? "Thinking…" : "Get first step"}
+                </button>
               </>
             ) : (
               <>
@@ -239,6 +279,9 @@ export default function TaskDetail() {
                   onClick={() => run(() => api.completeStep(task.id, next!.id))}
                 >
                   Done
+                </button>{" "}
+                <button disabled={busy} onClick={() => runAi("smaller")}>
+                  {ai === "smaller" ? "Thinking…" : "Make it smaller"}
                 </button>
               </>
             )}
@@ -379,7 +422,7 @@ export default function TaskDetail() {
             </button>
           )}
         </div>
-        <Chat taskId={task.id} />
+        <Chat taskId={task.id} reloadKey={chatReload} />
       </div>
     </div>
   );

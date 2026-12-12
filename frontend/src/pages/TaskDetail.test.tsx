@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api";
+import type { Task } from "../api";
 import { makeStep, makeTask, mocked, renderApp } from "../testUtils";
 
 const steps = () => [makeStep(1, "Find the number"), makeStep(2, "Dial it", { estimated_minutes: 5 })];
@@ -156,5 +157,71 @@ describe("task detail", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Done" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the backend");
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
+  it("Get first step shows the new steps and reloads the chat", async () => {
+    open(makeTask(1, "Plain task"));
+    const before = mocked.listMessages.mock.calls.length;
+    mocked.getFirstStep.mockResolvedValue(
+      makeTask(1, "Plain task", {
+        status: "ready",
+        steps: [makeStep(1, "Find the form", { estimated_minutes: 2 }), makeStep(2, "Fill it in")],
+      }),
+    );
+    mocked.listMessages.mockResolvedValue([
+      { id: 1, task_id: 1, role: "assistant", content: "Added steps:\n1. Find the form (~2 min)", created_at: "" },
+    ]);
+    await userEvent.click(await screen.findByRole("button", { name: "Get first step" }));
+    expect(await screen.findByText("Find the form", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.getByText("Fill it in")).toBeInTheDocument();
+    expect(await screen.findByText(/Added steps:/)).toBeInTheDocument();
+    expect(mocked.listMessages.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("Make it smaller shows the new current step before the old one", async () => {
+    open();
+    mocked.makeSmaller.mockResolvedValue(
+      makeTask(1, "Call the sample clinic", {
+        status: "ready",
+        steps: [makeStep(3, "Open the contacts"), ...steps()],
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Make it smaller" }));
+    expect(await screen.findByText("Open the contacts", { selector: ".next-text" })).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toContain("Open the contacts");
+    expect(items[1]).toContain("Find the number");
+  });
+
+  it("disables both AI buttons and shows Thinking… while waiting", async () => {
+    open();
+    let finish: (v: Task) => void = () => {};
+    mocked.makeSmaller.mockReturnValue(new Promise<Task>((r) => (finish = r)));
+    await userEvent.click(await screen.findByRole("button", { name: "Make it smaller" }));
+    expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+    finish(makeTask(1, "Call the sample clinic", { status: "ready", steps: steps() }));
+    expect(await screen.findByRole("button", { name: "Make it smaller" })).toBeEnabled();
+  });
+
+  it("shows a message on 502 and keeps the page usable", async () => {
+    open();
+    mocked.makeSmaller.mockRejectedValue(new ApiError(502, "AI suggestion failed"));
+    await userEvent.click(await screen.findByRole("button", { name: "Make it smaller" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The assistant could not suggest a step. Try again or add one yourself.",
+    );
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
+  it("reloads the task silently on 409", async () => {
+    open(makeTask(1, "Plain task"));
+    mocked.getFirstStep.mockRejectedValue(new ApiError(409, "Task already has a next step"));
+    mocked.getTask.mockResolvedValue(
+      makeTask(1, "Plain task", { status: "ready", steps: [makeStep(1, "Existing step")] }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Get first step" }));
+    expect(await screen.findByText("Existing step", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

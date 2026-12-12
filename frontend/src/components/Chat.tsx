@@ -6,7 +6,7 @@ const REPLY_FAILED = "The assistant could not reply. Your message was saved.";
 const NOT_SENT = "Could not reach the app. Your message was not sent.";
 const REJECTED = "Could not send the message.";
 
-export default function Chat({ taskId }: { taskId: number }) {
+export default function Chat({ taskId, reloadKey = 0 }: { taskId: number; reloadKey?: number }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -24,7 +24,7 @@ export default function Chat({ taskId }: { taskId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [taskId]);
+  }, [taskId, reloadKey]);
 
   useEffect(() => {
     const el = listRef.current;
