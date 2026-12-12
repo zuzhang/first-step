@@ -94,3 +94,27 @@ export const completeStep = (id: number, stepId: number) =>
   request<Task>("POST", `/tasks/${id}/steps/${stepId}/complete`);
 export const deleteStep = (id: number, stepId: number) =>
   request<void>("DELETE", `/tasks/${id}/steps/${stepId}`);
+
+export interface Message {
+  id: number;
+  task_id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface Profile {
+  about_me: string;
+  updated_at: string;
+}
+
+export const getProfile = () => request<Profile>("GET", "/profile");
+export const saveProfile = (about_me: string) => request<Profile>("PUT", "/profile", { about_me });
+export const listMessages = (taskId: number) =>
+  request<Message[]>("GET", `/tasks/${taskId}/messages`);
+export const sendMessage = (taskId: number, content: string) =>
+  request<{ user_message: Message; assistant_message: Message }>(
+    "POST",
+    `/tasks/${taskId}/messages`,
+    { content },
+  );

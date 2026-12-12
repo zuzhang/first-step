@@ -1,0 +1,25 @@
+import os
+
+from .base import AIClient, AIConfigError, AIError, ChatContext, ChatMessage, StepInfo, TaskSnapshot
+from .fake import FakeAIClient
+
+__all__ = [
+    "AIClient",
+    "AIConfigError",
+    "AIError",
+    "ChatContext",
+    "ChatMessage",
+    "StepInfo",
+    "TaskSnapshot",
+    "get_ai_client",
+]
+
+
+def get_ai_client() -> AIClient:
+    """Pick the provider from FIRST_STEP_AI_PROVIDER. Also a FastAPI dependency."""
+    provider = os.environ.get("FIRST_STEP_AI_PROVIDER", "fake")
+    if provider == "fake":
+        return FakeAIClient()
+    raise AIConfigError(
+        f"Unsupported FIRST_STEP_AI_PROVIDER {provider!r}. Only 'fake' is supported."
+    )

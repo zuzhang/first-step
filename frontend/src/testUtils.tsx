@@ -40,6 +40,7 @@ export function makeTask(id: number, title: string, extra: Partial<Task> = {}): 
 }
 
 export function renderApp(route = "/", healthy = true) {
+  mocked.listMessages.mockResolvedValue([]);
   if (healthy) {
     mocked.getHealth.mockResolvedValue({ status: "ok", database: "ok", version: "0.0.0" });
   } else {

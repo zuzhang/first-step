@@ -129,11 +129,11 @@ export default function TaskList() {
   });
 
   return (
-    <>
+    <div className="page">
       <header className="page-header">
         <h1>First Step</h1>
         <p className="muted">
-          {today} · {tasks.length} open
+          {today} · {tasks.length} open · <Link to="/profile">About me</Link>
         </p>
       </header>
 
@@ -221,6 +221,6 @@ export default function TaskList() {
           </section>
         );
       })}
-    </>
+    </div>
   );
 }

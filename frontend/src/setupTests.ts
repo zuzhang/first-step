@@ -16,6 +16,10 @@ vi.mock("./api", async (importOriginal) => {
     addStep: vi.fn(),
     completeStep: vi.fn(),
     deleteStep: vi.fn(),
+    getProfile: vi.fn(),
+    saveProfile: vi.fn(),
+    listMessages: vi.fn(),
+    sendMessage: vi.fn(),
   };
 });
 

@@ -1,0 +1,49 @@
+from dataclasses import dataclass
+from typing import List, Optional
+
+from typing_extensions import Literal, Protocol
+
+
+class AIError(Exception):
+    """Raised by any provider when it cannot produce a reply."""
+
+
+class AIConfigError(AIError):
+    """Raised when the AI provider is misconfigured."""
+
+
+@dataclass(frozen=True)
+class StepInfo:
+    text: str
+    done: bool
+
+
+@dataclass(frozen=True)
+class TaskSnapshot:
+    title: str
+    kind: str
+    status: str
+    estimated_minutes: Optional[int]
+    due_on: Optional[str]
+    follow_up_on: Optional[str]
+    notes: Optional[str]
+    steps: List[StepInfo]
+    next_step: Optional[str]
+
+
+@dataclass(frozen=True)
+class ChatMessage:
+    role: Literal["user", "assistant"]
+    content: str
+
+
+@dataclass(frozen=True)
+class ChatContext:
+    about_me: str
+    task: TaskSnapshot
+    # Oldest first; the last item is the new user message.
+    history: List[ChatMessage]
+
+
+class AIClient(Protocol):
+    def reply(self, context: ChatContext) -> str: ...

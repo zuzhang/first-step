@@ -12,7 +12,7 @@ dependencies = ["fastapi", "uvicorn"]
 dev = ["pytest", "httpx"]
 
 [tool.setuptools]
-packages = ["first_step"]
+packages = ["first_step", "first_step.ai"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

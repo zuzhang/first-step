@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import * as api from "../api";
 import type { Status, Task } from "../api";
+import Chat from "../components/Chat";
 import { STATUS_LABELS } from "../labels";
 
 const STATUSES = Object.keys(STATUS_LABELS) as Status[];
@@ -167,7 +168,7 @@ export default function TaskDetail() {
   const finishTask = () => run(() => api.updateTask(task.id, { status: "done" }));
 
   return (
-    <>
+    <div className="detail-page">
       <Link to="/">← All tasks</Link>
 
       <div className="detail">
@@ -216,6 +217,7 @@ export default function TaskDetail() {
           )}
 
           <section className="next-box" aria-label="Next step">
+            <p className="label">Next step</p>
             {task.steps.length === 0 ? (
               <p>No first step yet. What is the smallest thing you could do first?</p>
             ) : allDone ? (
@@ -295,20 +297,42 @@ export default function TaskDetail() {
           {stepError && <p className="error">{stepError}</p>}
 
           <div className="fields">
-            <label>
-              Status
-              <select
-                value={task.status}
-                disabled={busy}
-                onChange={(e) => run(() => api.updateTask(task.id, { status: e.target.value as Status }))}
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="fields-row">
+              <label>
+                Status
+                <select
+                  value={task.status}
+                  disabled={busy}
+                  onChange={(e) => run(() => api.updateTask(task.id, { status: e.target.value as Status }))}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Due date
+                <input
+                  type="date"
+                  value={task.due_on ?? ""}
+                  onChange={(e) => run(() => api.updateTask(task.id, { due_on: e.target.value || null }))}
+                />
+              </label>
+              <label>
+                Estimated minutes
+                <input
+                  type="number"
+                  min={1}
+                  max={480}
+                  value={estimate}
+                  onChange={(e) => setEstimate(e.target.value)}
+                  onBlur={saveEstimate}
+                  onKeyDown={(e) => e.key === "Enter" && saveEstimate()}
+                />
+              </label>
+            </div>
             {task.status === "waiting" && (
               <label>
                 Follow up on
@@ -321,26 +345,6 @@ export default function TaskDetail() {
                 />
               </label>
             )}
-            <label>
-              Due date
-              <input
-                type="date"
-                value={task.due_on ?? ""}
-                onChange={(e) => run(() => api.updateTask(task.id, { due_on: e.target.value || null }))}
-              />
-            </label>
-            <label>
-              Estimated minutes
-              <input
-                type="number"
-                min={1}
-                max={480}
-                value={estimate}
-                onChange={(e) => setEstimate(e.target.value)}
-                onBlur={saveEstimate}
-                onKeyDown={(e) => e.key === "Enter" && saveEstimate()}
-              />
-            </label>
           </div>
 
           {confirming ? (
@@ -375,7 +379,8 @@ export default function TaskDetail() {
             </button>
           )}
         </div>
+        <Chat taskId={task.id} />
       </div>
-    </>
+    </div>
   );
 }

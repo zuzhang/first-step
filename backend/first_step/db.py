@@ -30,6 +30,23 @@ MIGRATIONS = [
     );
     CREATE INDEX idx_steps_task_position ON steps(task_id, position);
     """,
+    """
+    CREATE TABLE messages (
+        id INTEGER PRIMARY KEY,
+        task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_messages_task ON messages(task_id, id);
+    CREATE TABLE profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        about_me TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+    );
+    INSERT INTO profile (id, about_me, updated_at)
+        VALUES (1, '', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    """,
 ]
 
 
