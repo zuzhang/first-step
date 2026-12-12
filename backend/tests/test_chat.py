@@ -48,7 +48,7 @@ def test_migration_2_applies_once_and_keeps_old_data(tmp_path):
     conn.commit()
     db.migrate(conn)
     db.migrate(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert conn.execute("SELECT title FROM tasks").fetchone()[0] == "Old task"
     assert conn.execute("SELECT COUNT(*) FROM profile").fetchone()[0] == 1
     conn.close()

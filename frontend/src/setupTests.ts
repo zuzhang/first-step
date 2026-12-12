@@ -24,6 +24,11 @@ vi.mock("./api", async (importOriginal) => {
     makeSmaller: vi.fn(),
     getPrepPack: vi.fn(),
     generatePrepPack: vi.fn(),
+    listSlots: vi.fn(),
+    createSlot: vi.fn(),
+    updateSlot: vi.fn(),
+    deleteSlot: vi.fn(),
+    addExampleSlots: vi.fn(),
   };
 });
 

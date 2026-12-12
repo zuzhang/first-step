@@ -144,7 +144,8 @@ export default function TaskList() {
       <header className="page-header">
         <h1>First Step</h1>
         <p className="muted">
-          {today} · {tasks.length} open · <Link to="/profile">About me</Link>
+          {today} · {tasks.length} open · <Link to="/profile">About me</Link> ·{" "}
+          <Link to="/settings/slots">Time slots</Link>
         </p>
       </header>
 

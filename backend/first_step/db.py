@@ -54,6 +54,18 @@ MIGRATIONS = [
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )
+    """,
+    """
+    CREATE TABLE time_slots (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        days TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        calls_ok INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
     """
 ]
 

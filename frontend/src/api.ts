@@ -144,3 +144,22 @@ export async function getPrepPack(taskId: number): Promise<PrepPack | null> {
 }
 export const generatePrepPack = (taskId: number, feedback?: string) =>
   request<PrepPack>("POST", `/tasks/${taskId}/prep-pack`, feedback ? { feedback } : undefined);
+
+export interface TimeSlot {
+  id: number;
+  name: string;
+  days: number[];
+  start_time: string;
+  end_time: string;
+  calls_ok: boolean;
+  minutes: number;
+}
+
+export type TimeSlotInput = Omit<TimeSlot, "id" | "minutes">;
+
+export const listSlots = () => request<TimeSlot[]>("GET", "/time-slots");
+export const createSlot = (slot: TimeSlotInput) => request<TimeSlot>("POST", "/time-slots", slot);
+export const updateSlot = (id: number, patch: Partial<TimeSlotInput>) =>
+  request<TimeSlot>("PATCH", `/time-slots/${id}`, patch);
+export const deleteSlot = (id: number) => request<void>("DELETE", `/time-slots/${id}`);
+export const addExampleSlots = () => request<TimeSlot[]>("POST", "/time-slots/examples");
