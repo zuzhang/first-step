@@ -4,10 +4,53 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+MIGRATIONS = [
+    """
+    CREATE TABLE tasks (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'general',
+        status TEXT NOT NULL DEFAULT 'not_started',
+        estimated_minutes INTEGER NULL,
+        due_on TEXT NULL,
+        follow_up_on TEXT NULL,
+        notes TEXT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT NULL
+    );
+    CREATE TABLE steps (
+        id INTEGER PRIMARY KEY,
+        task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        estimated_minutes INTEGER NULL,
+        done_at TEXT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_steps_task_position ON steps(task_id, position);
+    """,
+]
+
 
 def db_path() -> Path:
     raw = os.environ.get("FIRST_STEP_DB_PATH")
     return Path(raw) if raw else REPO_ROOT / "data" / "first_step.db"
+
+
+def connect() -> sqlite3.Connection:
+    # check_same_thread=False: FastAPI may run a dependency and its endpoint on different worker threads.
+    conn = sqlite3.connect(db_path(), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for number, sql in enumerate(MIGRATIONS, start=1):
+        if number > version:
+            conn.executescript(f"BEGIN;{sql};PRAGMA user_version = {number};COMMIT;")
 
 
 def check_database() -> bool:

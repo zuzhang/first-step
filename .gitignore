@@ -7,3 +7,5 @@ frontend/dist
 data/*.db
 .DS_Store
 .env*
+client_secret*.json
+*.pem

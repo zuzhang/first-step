@@ -1,11 +1,17 @@
+import logging
 import os
+import sqlite3
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from . import __version__
-from .db import check_database
+from . import __version__, tasks
+from .db import check_database, connect, migrate
+
+logger = logging.getLogger("first_step")
 
 router = APIRouter(prefix="/api")
+router.include_router(tasks.router)
 
 
 @router.get("/health")
@@ -18,6 +24,20 @@ def health() -> dict:
     }
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        conn = connect()
+        try:
+            migrate(conn)
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        # Keep serving so /api/health can report the degraded database.
+        logger.exception("Database migration failed")
+    yield
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="First Step",
@@ -25,6 +45,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
         docs_url="/api/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
     app.include_router(router)
     return app
