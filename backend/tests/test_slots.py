@@ -11,14 +11,14 @@ def make(client, **kw):
     return client.post("/api/time-slots", json={**BASE, **kw})
 
 
-def test_migration_4_once_and_keeps_data(tmp_path):
+def test_migration_once_and_keeps_data(tmp_path):
     conn = sqlite3.connect(tmp_path / "old.db")
     conn.executescript(f"BEGIN;{db.MIGRATIONS[0]};PRAGMA user_version = 1;COMMIT;")
     conn.execute("INSERT INTO tasks (title, created_at, updated_at) VALUES ('Old', 'x', 'x')")
     conn.commit()
     db.migrate(conn)
     db.migrate(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
     assert conn.execute("SELECT title FROM tasks").fetchone()[0] == "Old"
     assert conn.execute("SELECT COUNT(*) FROM time_slots").fetchone()[0] == 0
     conn.close()

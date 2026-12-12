@@ -51,7 +51,7 @@ describe("profile page", () => {
     mocked.listTasks.mockResolvedValue([makeTask(1, "Water the sample plant")]);
     mocked.getProfile.mockResolvedValue({ about_me: "", updated_at: "x" });
     renderApp();
-    await userEvent.click(await screen.findByRole("link", { name: "About me" }));
+    await userEvent.click(await screen.findByRole("link", { name: "About Me" }));
     expect(await screen.findByRole("heading", { name: "About me" })).toBeInTheDocument();
   });
 });

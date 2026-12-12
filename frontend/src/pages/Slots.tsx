@@ -190,7 +190,7 @@ export default function Slots() {
 
   return (
     <div className="page">
-      <Link to="/">← All tasks</Link>
+      <Link to="/tasks">← All tasks</Link>
       <h1>Your time slots</h1>
       <p className="muted">
         The daily plan only uses these times. Tick 'OK for phone calls' when offices are usually open.

@@ -43,7 +43,7 @@ export default function Profile() {
 
   return (
     <div className="page">
-      <Link to="/">← All tasks</Link>
+      <Link to="/tasks">← All tasks</Link>
       <h1>About me</h1>
       <p className="muted">
         Shared with every task's chat. Add things like your English level or what usually stops

@@ -43,8 +43,8 @@ describe("Slots page", () => {
   it("header link opens the page", async () => {
     mocked.listTasks.mockResolvedValue([]);
     mocked.listSlots.mockResolvedValue([]);
-    renderApp("/");
-    await userEvent.click(await screen.findByRole("link", { name: "Time slots" }));
+    renderApp();
+    await userEvent.click(await screen.findByRole("link", { name: "Time Slots" }));
     expect(await screen.findByText("Your time slots")).toBeInTheDocument();
   });
 

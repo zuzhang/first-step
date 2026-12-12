@@ -66,6 +66,38 @@ MIGRATIONS = [
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )
+    """,
+    """
+    CREATE TABLE planning_settings (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        utilization_percent INTEGER NOT NULL DEFAULT 70,
+        updated_at TEXT NOT NULL
+    );
+    INSERT INTO planning_settings (id, utilization_percent, updated_at)
+        VALUES (1, 70, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+    CREATE TABLE daily_plans (
+        id INTEGER PRIMARY KEY,
+        plan_date TEXT NOT NULL UNIQUE,
+        utilization_percent INTEGER NOT NULL DEFAULT 70,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    CREATE TABLE daily_plan_items (
+        id INTEGER PRIMARY KEY,
+        plan_id INTEGER NOT NULL REFERENCES daily_plans(id) ON DELETE CASCADE,
+        task_id INTEGER NULL REFERENCES tasks(id) ON DELETE SET NULL,
+        step_id INTEGER NULL REFERENCES steps(id) ON DELETE SET NULL,
+        slot_id INTEGER NULL REFERENCES time_slots(id) ON DELETE SET NULL,
+        task_title TEXT NOT NULL,
+        step_text TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        estimated_minutes INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('planned', 'completed', 'missed', 'not_today')),
+        completed_at TEXT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_plan_items_plan ON daily_plan_items(plan_id, position);
     """
 ]
 

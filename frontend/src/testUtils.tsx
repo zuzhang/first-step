@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
-import type { Step, Task } from "./api";
+import type { DailyPlan, PlanItem, PlanSlot, Step, Task } from "./api";
 import * as api from "./api";
 import App from "./App";
 
@@ -40,7 +40,7 @@ export function makeTask(id: number, title: string, extra: Partial<Task> = {}): 
   };
 }
 
-export function renderApp(route = "/", healthy = true) {
+export function renderApp(route = "/tasks", healthy = true) {
   mocked.listMessages.mockResolvedValue([]);
   if (healthy) {
     mocked.getHealth.mockResolvedValue({ status: "ok", database: "ok", version: "0.0.0" });
@@ -52,4 +52,43 @@ export function renderApp(route = "/", healthy = true) {
       <App />
     </MemoryRouter>,
   );
+}
+
+export const emptyPlan: DailyPlan = {
+  plan_date: "2030-01-07",
+  created_at: "2030-01-07T11:00:00Z",
+  updated_at: "2030-01-07T11:00:00Z",
+  utilization_percent: 70,
+  tasks_without_next_step: 0,
+  slots: [],
+  not_today: [],
+};
+
+export function makeItem(id: number, step_text: string, extra: Partial<PlanItem> = {}): PlanItem {
+  return {
+    id,
+    task_id: id,
+    task_title: `Sample task ${id}`,
+    step_id: id,
+    step_text,
+    estimated_minutes: 5,
+    status: "planned",
+    slot_id: null,
+    position: id,
+    due_on: null,
+    ...extra,
+  };
+}
+
+export function makeSlot(slot_id: number, name: string, extra: Partial<PlanSlot> = {}): PlanSlot {
+  return {
+    slot_id,
+    name,
+    start_time: "12:30",
+    end_time: "13:00",
+    capacity_minutes: 21,
+    used_minutes: 0,
+    items: [],
+    ...extra,
+  };
 }

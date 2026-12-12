@@ -129,14 +129,14 @@ export default function TaskDetail() {
     return (
       <>
         <p>Task not found</p>
-        <Link to="/">← All tasks</Link>
+        <Link to="/tasks">← All tasks</Link>
       </>
     );
   }
   if (!task) {
     return (
       <>
-        <Link to="/">← All tasks</Link>
+        <Link to="/tasks">← All tasks</Link>
         {loadError ? (
           <>
             <p className="error" role="alert">
@@ -201,7 +201,7 @@ export default function TaskDetail() {
 
   return (
     <div className="detail-page">
-      <Link to="/">← All tasks</Link>
+      <Link to="/tasks">← All tasks</Link>
 
       <div className="detail">
         <div className="detail-main">
@@ -414,7 +414,7 @@ export default function TaskDetail() {
                   setBusy(true);
                   try {
                     await api.deleteTask(task.id);
-                    navigate("/");
+                    navigate("/tasks");
                   } catch (e) {
                     setError(api.errorText(e));
                     setConfirming(false);

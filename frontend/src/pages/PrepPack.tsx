@@ -75,7 +75,7 @@ export default function PrepPackPage() {
     return (
       <>
         <p>Task not found</p>
-        <Link to="/">← All tasks</Link>
+        <Link to="/tasks">← All tasks</Link>
       </>
     );
   }

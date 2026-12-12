@@ -29,6 +29,12 @@ vi.mock("./api", async (importOriginal) => {
     updateSlot: vi.fn(),
     deleteSlot: vi.fn(),
     addExampleSlots: vi.fn(),
+    getTodayPlan: vi.fn(),
+    replanToday: vi.fn(),
+    completePlanItem: vi.fn(),
+    movePlanItem: vi.fn(),
+    getPlanningSettings: vi.fn(),
+    savePlanningSettings: vi.fn(),
   };
 });
 

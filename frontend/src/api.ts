@@ -163,3 +163,48 @@ export const updateSlot = (id: number, patch: Partial<TimeSlotInput>) =>
   request<TimeSlot>("PATCH", `/time-slots/${id}`, patch);
 export const deleteSlot = (id: number) => request<void>("DELETE", `/time-slots/${id}`);
 export const addExampleSlots = () => request<TimeSlot[]>("POST", "/time-slots/examples");
+
+export type PlanItemStatus = "planned" | "completed" | "missed" | "not_today";
+
+export interface PlanItem {
+  id: number;
+  task_id: number | null;
+  task_title: string;
+  step_id: number | null;
+  step_text: string;
+  estimated_minutes: number;
+  status: PlanItemStatus;
+  slot_id: number | null;
+  position: number;
+  due_on: string | null;
+}
+
+export interface PlanSlot {
+  slot_id: number;
+  name: string;
+  start_time: string;
+  end_time: string;
+  capacity_minutes: number;
+  used_minutes: number;
+  items: PlanItem[];
+}
+
+export interface DailyPlan {
+  plan_date: string;
+  created_at: string;
+  updated_at: string;
+  utilization_percent: number;
+  tasks_without_next_step: number;
+  slots: PlanSlot[];
+  not_today: PlanItem[];
+}
+
+export const getTodayPlan = () => request<DailyPlan>("GET", "/plans/today");
+export const replanToday = () => request<DailyPlan>("POST", "/plans/today/replan");
+export const completePlanItem = (id: number) =>
+  request<DailyPlan>("POST", `/plans/items/${id}/complete`);
+export const movePlanItem = (id: number) => request<DailyPlan>("POST", `/plans/items/${id}/move`);
+export const getPlanningSettings = () =>
+  request<{ utilization_percent: number }>("GET", "/planning/settings");
+export const savePlanningSettings = (utilization_percent: number) =>
+  request<{ utilization_percent: number }>("PATCH", "/planning/settings", { utilization_percent });
