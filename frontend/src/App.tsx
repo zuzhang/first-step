@@ -1,25 +1,34 @@
 import { useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { getHealth } from "./api";
+import TaskDetail from "./pages/TaskDetail";
+import TaskList from "./pages/TaskList";
 
-type Status = "checking" | "ok" | "unavailable";
+type Health = "checking" | "ok" | "unavailable";
 
 export default function App() {
-  const [status, setStatus] = useState<Status>("checking");
+  const [health, setHealth] = useState<Health>("checking");
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/health")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad response"))))
-      .then((d) => !cancelled && setStatus(d.status === "ok" ? "ok" : "unavailable"))
-      .catch(() => !cancelled && setStatus("unavailable"));
+    getHealth()
+      .then((h) => !cancelled && setHealth(h.status === "ok" ? "ok" : "unavailable"))
+      .catch(() => !cancelled && setHealth("unavailable"));
     return () => {
       cancelled = true;
     };
   }, []);
 
   return (
-    <main>
-      <h1>First Step</h1>
-      <p>Backend: {status === "checking" ? "checking…" : status}</p>
-    </main>
+    <div className="app">
+      <main>
+        <Routes>
+          <Route path="/" element={<TaskList />} />
+          <Route path="/tasks/:id" element={<TaskDetail />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <footer className="muted">Backend: {health === "checking" ? "checking…" : health}</footer>
+    </div>
   );
 }

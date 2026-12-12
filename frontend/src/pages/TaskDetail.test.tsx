@@ -1,0 +1,160 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { ApiError } from "../api";
+import { makeStep, makeTask, mocked, renderApp } from "../testUtils";
+
+const steps = () => [makeStep(1, "Find the number"), makeStep(2, "Dial it", { estimated_minutes: 5 })];
+
+function open(task = makeTask(1, "Call the sample clinic", { status: "ready", steps: steps() })) {
+  mocked.getTask.mockResolvedValue(task);
+  renderApp(`/tasks/${task.id}`);
+  return task;
+}
+
+describe("task detail", () => {
+  it("shows the next step and Done moves to the following one", async () => {
+    const t = open();
+    expect(await screen.findByText("Find the number", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.getByText("← now")).toBeInTheDocument();
+    mocked.completeStep.mockResolvedValue(
+      makeTask(1, t.title, {
+        status: "in_progress",
+        steps: [makeStep(1, "Find the number", { done: true }), steps()[1]],
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(mocked.completeStep).toHaveBeenCalledWith(1, 1);
+    expect(await screen.findByText("Dial it", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.getByText("~5 min", { selector: ".next-box *" })).toBeInTheDocument();
+    expect(screen.getByText("Find the number").closest("li")).toHaveClass("done");
+  });
+
+  it("shows the empty prompt when there are no steps", async () => {
+    open(makeTask(1, "Plain task"));
+    expect(
+      await screen.findByText("No first step yet. What is the smallest thing you could do first?"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows All steps done and Finish task sets done", async () => {
+    const t = makeTask(1, "Wrap up", {
+      status: "in_progress",
+      steps: [makeStep(1, "Only", { done: true })],
+    });
+    open(t);
+    mocked.updateTask.mockResolvedValue({ ...t, status: "done" });
+    await screen.findByText("All steps done");
+    await userEvent.click(screen.getByRole("button", { name: "Finish task" }));
+    expect(mocked.updateTask).toHaveBeenCalledWith(1, { status: "done" });
+  });
+
+  it("adds a step with minutes", async () => {
+    const t = open(makeTask(1, "Plain task"));
+    mocked.addStep.mockResolvedValue(
+      makeTask(1, t.title, { status: "ready", steps: [makeStep(9, "Open the box", { estimated_minutes: 3 })] }),
+    );
+    await userEvent.type(await screen.findByLabelText("New step"), "Open the box");
+    await userEvent.type(screen.getByLabelText("Step minutes (optional)"), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Add step" }));
+    expect(mocked.addStep).toHaveBeenCalledWith(1, { text: "Open the box", estimated_minutes: 3 });
+    expect(await screen.findByText("Open the box", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.getByLabelText("New step")).toHaveValue("");
+  });
+
+  it("rejects an empty step and bad minutes without a request", async () => {
+    open(makeTask(1, "Plain task"));
+    await userEvent.click(await screen.findByRole("button", { name: "Add step" }));
+    expect(screen.getByText("Type a step first.")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("New step"), "x");
+    await userEvent.type(screen.getByLabelText("Step minutes (optional)"), "999");
+    await userEvent.click(screen.getByRole("button", { name: "Add step" }));
+    expect(screen.getByText("Minutes must be 1–480.")).toBeInTheDocument();
+    expect(mocked.addStep).not.toHaveBeenCalled();
+  });
+
+  it("deletes a step", async () => {
+    const t = open();
+    mocked.deleteStep.mockResolvedValue(undefined);
+    mocked.getTask.mockResolvedValue(makeTask(1, t.title, { status: "ready", steps: [steps()[1]] }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete step: Find the number" }));
+    expect(mocked.deleteStep).toHaveBeenCalledWith(1, 1);
+    expect(await screen.findByText("Dial it", { selector: ".next-text" })).toBeInTheDocument();
+    expect(screen.queryByText("Find the number")).not.toBeInTheDocument();
+  });
+
+  it("changes status; Follow up on appears only for waiting", async () => {
+    const t = open();
+    expect(await screen.findByLabelText("Status")).toHaveValue("ready");
+    expect(screen.queryByLabelText("Follow up on")).not.toBeInTheDocument();
+    mocked.updateTask.mockResolvedValue({ ...t, status: "waiting" });
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "waiting");
+    expect(mocked.updateTask).toHaveBeenCalledWith(1, { status: "waiting" });
+    const follow = await screen.findByLabelText("Follow up on");
+    mocked.updateTask.mockResolvedValue({ ...t, status: "waiting", follow_up_on: "2030-02-03" });
+    await userEvent.type(follow, "2030-02-03");
+    expect(mocked.updateTask).toHaveBeenLastCalledWith(1, { follow_up_on: "2030-02-03" });
+  });
+
+  it("saves due date and estimate, and toggles kind", async () => {
+    const t = open();
+    mocked.updateTask.mockResolvedValue(t);
+    await userEvent.type(await screen.findByLabelText("Due date"), "2030-03-04");
+    expect(mocked.updateTask).toHaveBeenLastCalledWith(1, { due_on: "2030-03-04" });
+    mocked.updateTask.mockResolvedValue({ ...t, estimated_minutes: 20 });
+    await userEvent.type(screen.getByLabelText("Estimated minutes"), "20{Enter}");
+    expect(mocked.updateTask).toHaveBeenLastCalledWith(1, { estimated_minutes: 20 });
+    await userEvent.click(screen.getByRole("button", { name: "Call" }));
+    expect(mocked.updateTask).toHaveBeenLastCalledWith(1, { kind: "call" });
+  });
+
+  it("edits the title: Enter saves, Escape cancels", async () => {
+    const t = open();
+    mocked.updateTask.mockResolvedValue({ ...t, title: "Renamed task" });
+    await userEvent.click(await screen.findByRole("button", { name: t.title }));
+    await userEvent.clear(screen.getByLabelText("Task title"));
+    await userEvent.type(screen.getByLabelText("Task title"), "Renamed task{Enter}");
+    expect(mocked.updateTask).toHaveBeenCalledTimes(1);
+    expect(mocked.updateTask).toHaveBeenCalledWith(1, { title: "Renamed task" });
+    expect(await screen.findByRole("heading", { name: "Renamed task" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Renamed task" }));
+    await userEvent.type(screen.getByLabelText("Task title"), " extra{Escape}");
+    expect(mocked.updateTask).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Renamed task" })).toBeInTheDocument();
+  });
+
+  it("deletes the task after confirmation and returns to the list", async () => {
+    open();
+    mocked.listTasks.mockResolvedValue([]);
+    mocked.deleteTask.mockResolvedValue(undefined);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete task" }));
+    expect(mocked.deleteTask).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(mocked.deleteTask).toHaveBeenCalledWith(1);
+    expect(await screen.findByPlaceholderText(/putting off/)).toBeInTheDocument();
+  });
+
+  it("cancelling the confirmation keeps the task", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete task" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(mocked.deleteTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete task" })).toBeInTheDocument();
+  });
+
+  it("shows Task not found for an unknown id", async () => {
+    mocked.getTask.mockRejectedValue(new ApiError(404, "Task not found"));
+    renderApp("/tasks/999");
+    expect(await screen.findByText("Task not found")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← All tasks" })).toBeInTheDocument();
+  });
+
+  it("shows an error when an action fails and stays usable", async () => {
+    open();
+    mocked.completeStep.mockRejectedValue(new ApiError(0, "Can't reach the backend. Is it running?"));
+    await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the backend");
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+});

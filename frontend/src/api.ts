@@ -1,0 +1,96 @@
+export type Status = "not_started" | "ready" | "in_progress" | "waiting" | "done";
+export type Kind = "general" | "call";
+
+export interface Step {
+  id: number;
+  position: number;
+  text: string;
+  estimated_minutes: number | null;
+  done: boolean;
+  done_at: string | null;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  kind: Kind;
+  status: Status;
+  estimated_minutes: number | null;
+  due_on: string | null;
+  follow_up_on: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  steps: Step[];
+  next_step: Step | null;
+}
+
+export interface TaskPatch {
+  title?: string;
+  kind?: Kind;
+  status?: Status;
+  estimated_minutes?: number | null;
+  due_on?: string | null;
+  follow_up_on?: string | null;
+  notes?: string | null;
+}
+
+export interface Health {
+  status: string;
+  database: string;
+  version: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : "Something went wrong.";
+}
+
+async function responseMessage(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return "Some of that input isn't valid.";
+  } catch {
+    // fall through to the generic message
+  }
+  return `Request failed (${res.status}).`;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the backend. Is it running?");
+  }
+  if (!res.ok) throw new ApiError(res.status, await responseMessage(res));
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const getHealth = () => request<Health>("GET", "/health");
+export const listTasks = () => request<Task[]>("GET", "/tasks");
+export const getTask = (id: number) => request<Task>("GET", `/tasks/${id}`);
+export const createTask = (title: string) => request<Task>("POST", "/tasks", { title });
+export const updateTask = (id: number, patch: TaskPatch) =>
+  request<Task>("PATCH", `/tasks/${id}`, patch);
+export const deleteTask = (id: number) => request<void>("DELETE", `/tasks/${id}`);
+export const addStep = (id: number, step: { text: string; estimated_minutes?: number | null }) =>
+  request<Task>("POST", `/tasks/${id}/steps`, step);
+export const completeStep = (id: number, stepId: number) =>
+  request<Task>("POST", `/tasks/${id}/steps/${stepId}/complete`);
+export const deleteStep = (id: number, stepId: number) =>
+  request<void>("DELETE", `/tasks/${id}/steps/${stepId}`);
