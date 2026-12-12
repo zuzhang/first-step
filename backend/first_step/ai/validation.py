@@ -106,7 +106,7 @@ def _build_prep_pack(raw: Any) -> PrepPack:
     have_ready = [_prep_text(x, 80, "PrepHaveReady") for x in _prep_list(raw, "have_ready", 0, 6, "PrepHaveReady")]
     opening = _prep_text(raw.get("opening_line"), 300, "PrepOpening")
     qa = []
-    for item in _prep_list(raw, "qa", 2, 6, "PrepQa"):
+    for item in _prep_list(raw, "qa", 2, 8, "PrepQa"):
         item = _prep_object(item, "PrepQaTheyAsk")
         qa.append(
             PrepQa(
@@ -119,7 +119,7 @@ def _build_prep_pack(raw: Any) -> PrepPack:
     if no_call is not None:
         no_call = _prep_text(no_call, 300, "PrepNoCallOption")
     glossary = []
-    for item in _prep_list(raw, "glossary", 0, 12, "PrepGlossary"):
+    for item in _prep_list(raw, "glossary", 0, 6, "PrepGlossary"):
         item = _prep_object(item, "PrepGlossaryTerm")
         glossary.append(
             PrepGlossaryItem(

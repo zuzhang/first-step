@@ -102,7 +102,7 @@ INVALID = {
     "PrepHaveReadyCount": mutate(lambda p: p.update(have_ready=["a"] * 7)),
     "PrepQaYouSayTooLong": mutate(lambda p: p["qa"][0].update(you_say="y" * 301)),
     "PrepNoCallOptionTooLong": mutate(lambda p: p.update(no_call_option="n" * 301)),
-    "PrepGlossaryCount": mutate(lambda p: p.update(glossary=[GOOD["glossary"][0]] * 13)),
+    "PrepGlossaryCount": mutate(lambda p: p.update(glossary=[GOOD["glossary"][0]] * 7)),
     "PrepNotObject": ["nope"],
 }
 
@@ -222,6 +222,25 @@ def test_prompt_has_valid_example_and_placeholder_guidance():
     assert "[insurance name]" in text and "square brackets" in text
     example = re.search(r"```json\n(.*?)\n```", text, re.S).group(1)
     assert validate_prep_pack(json.loads(example)).glossary
+    assert "At most 6" in text and "date of birth" in text
+    assert "date of birth" in example and len(json.loads(example)["glossary"]) <= 2
+
+
+def test_glossary_6_ok_7_fails_and_qa_8_ok_9_fails():
+    terms = [f"word{i}" for i in range(7)]
+    base = copy.deepcopy(GOOD)
+    base["opening_line"] = " ".join(terms)
+    gl = [{"term": t, "note_en": "n", "note_zh": "z"} for t in terms]
+    ok = {**base, "glossary": gl[:6]}
+    assert len(validate_prep_pack(ok).glossary) == 6
+    with pytest.raises(AIError) as e:
+        validate_prep_pack({**base, "glossary": gl})
+    assert str(e.value) == "PrepGlossaryCount"
+    q = GOOD["qa"][0]
+    assert len(validate_prep_pack({**GOOD, "qa": [q] * 8}).qa) == 8
+    with pytest.raises(AIError) as e:
+        validate_prep_pack({**GOOD, "qa": [q] * 9})
+    assert str(e.value) == "PrepQaCount"
 
 
 def test_openapi_has_prep_paths(client):
