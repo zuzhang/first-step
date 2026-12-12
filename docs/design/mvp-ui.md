@@ -53,5 +53,6 @@ Reference for the MVP screens. All UI text is in English. All example data below
 - Grouped by user-defined time slots (e.g., Lunch 12:30–13:00, Evening 19:30–21:00, Weekend morning).
 - Each slot: name, time range, capacity bar "used / available min"; over capacity turns orange with "too much".
 - Items show the next step (not the whole task), ~minutes, and a short reason (e.g., "Due Dec 15", "Small start is fine"). Buttons: Done, Move.
-- Move: goes to the next slot today; call tasks skip slots outside office hours; if no slot fits, it returns to the task list.
-- Call tasks are only planned in slots during typical office hours.
+- Move: goes to the next slot today; steps whose communication type is Phone Call skip slots that are not Calls OK; if no slot fits, it goes to Not Today.
+- Only Phone Call steps need a Calls OK slot (task kind is not used). In Person and None steps can go in any slot.
+- An item whose step is Phone Call but whose slot is not Calls OK shows "Needs a call-friendly slot". It is informational: the plan is not changed and Done and Move stay available.

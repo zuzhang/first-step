@@ -34,6 +34,7 @@ function ItemRow({
           {done ? <span aria-label="Completed">✓ </span> : `${index + 1}. `}
           <span className="step-text">{item.step_text}</span>
           {item.status === "missed" && <span className="chip missed">Missed</span>}
+          {item.needs_call_friendly_slot && <span className="chip missed">Needs a call-friendly slot</span>}
         </p>
         <p className="muted plan-meta">
           {item.task_id !== null ? (

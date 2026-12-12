@@ -30,12 +30,14 @@ def slot(client, name, start, end, days=(1, 2, 3, 4, 5), calls_ok=True):
     return r.json()
 
 
-def task(client, title, step=None, minutes=None, **extra):
+def task(client, title, step=None, minutes=None, comm=None, **extra):
     t = client.post("/api/tasks", json={"title": title, **extra}).json()
     if step:
         body = {"text": step}
         if minutes:
             body["estimated_minutes"] = minutes
+        if comm:
+            body["communication_type"] = comm
         t = client.post(f"/api/tasks/{t['id']}/steps", json=body).json()
     return t
 
@@ -136,7 +138,7 @@ def test_no_split_overflow_and_next_slot(client, clock):
 def test_call_tasks_use_calls_ok_slots_only(client, clock):
     slot(client, "Quiet", "08:00", "09:00", calls_ok=False)
     slot(client, "Open", "12:00", "13:00", calls_ok=True)
-    task(client, "Ring", "dial", 5, kind="call")
+    task(client, "Ring", "dial", 5, comm="phone_call")
     task(client, "Plain", "write", 5)
     p = plan(client)
     assert texts(p["slots"][0]) == ["write"]
@@ -288,7 +290,7 @@ def test_move_next_slot_calls_capacity_and_not_today(client, clock):
     a = slot(client, "A", "08:00", "09:00")
     slot(client, "B", "10:00", "10:30", calls_ok=False)  # 21
     slot(client, "C", "12:00", "13:00")  # 42
-    task(client, "Call", "dial", 5, kind="call")
+    task(client, "Call", "dial", 5, comm="phone_call")
     task(client, "Plain", "write", 15)
     p = plan(client)
     dial = next(i for i in items(p) if i["step_text"] == "dial")
@@ -414,3 +416,80 @@ def test_openapi_lists_endpoints(client):
         "/api/plans/items/{item_id}/move": {"post"},
     }.items():
         assert methods <= set(paths[path])
+
+
+def step_of(client, t):
+    return client.get("/api/tasks").json()[[x["id"] for x in client.get("/api/tasks").json()].index(t["id"])]["steps"][0]
+
+
+def test_eligibility_follows_step_type_not_task_kind(client, clock):
+    slot(client, "Quiet", "08:00", "09:00", calls_ok=False)
+    task(client, "Call task", "look up", 5, kind="call")
+    task(client, "General phone", "ring", 5, comm="phone_call")
+    task(client, "Visit", "talk at desk", 5, comm="in_person")
+    p = plan(client)
+    assert sorted(texts(p["slots"][0])) == ["look up", "talk at desk"]
+    assert [i["step_text"] for i in p["not_today"]] == ["ring"]
+    p = client.post("/api/plans/today/replan").json()
+    assert sorted(texts(p["slots"][0])) == ["look up", "talk at desk"]
+    assert [i["step_text"] for i in p["not_today"]] == ["ring"]
+
+
+def test_move_uses_referenced_step_type_and_isolates_item(client, clock):
+    slot(client, "A", "08:00", "09:00")
+    slot(client, "Quiet", "10:00", "11:00", calls_ok=False)
+    slot(client, "Open", "12:00", "13:00")
+    t = task(client, "Mixed", "first", 5)
+    other = task(client, "Other", "other", 5)
+    p = plan(client)
+    first = next(i for i in items(p) if i["step_text"] == "first")
+    sid = step_of(client, t)["id"]
+    # a new plain step becomes the task's current step; the item still references "first"
+    client.post(f"/api/tasks/{t['id']}/steps", json={"text": "newer", "position": 0})
+    client.patch(f"/api/tasks/{t['id']}/steps/{sid}", json={"communication_type": "phone_call"})
+    p = client.post(f"/api/plans/items/{first['id']}/move").json()
+    by = {s["name"]: s for s in p["slots"]}
+    assert texts(by["Open"]) == ["first"] and texts(by["Quiet"]) == []
+    # nothing later fits: only this item leaves the plan
+    client.patch("/api/time-slots/%d" % by["Open"]["slot_id"], json={"calls_ok": False})
+    before = {i["id"]: (i["slot_id"], i["position"]) for i in items(p) if i["id"] != first["id"]}
+    p = client.post(f"/api/plans/items/{first['id']}/move").json()
+    assert [i["step_text"] for i in p["not_today"]] == ["first"]
+    assert {i["id"]: (i["slot_id"], i["position"]) for i in items(p)} == before
+    assert other["id"]
+
+
+def test_warning_is_computed_and_never_changes_plan(client, clock):
+    s = slot(client, "Regular", "08:00", "09:00", calls_ok=False)
+    t = task(client, "Errand", "ask", 5)
+    item = items(plan(client))[0]
+    assert item["needs_call_friendly_slot"] is False
+    sid = step_of(client, t)["id"]
+    client.patch(f"/api/tasks/{t['id']}/steps/{sid}", json={"communication_type": "phone_call"})
+    flagged = items(plan(client))[0]
+    assert flagged["needs_call_friendly_slot"] is True
+    assert {k: flagged[k] for k in ("id", "slot_id", "position", "status")} == {
+        k: item[k] for k in ("id", "slot_id", "position", "status")
+    }
+    client.patch(f"/api/tasks/{t['id']}/steps/{sid}", json={"communication_type": "none"})
+    assert items(plan(client))[0]["needs_call_friendly_slot"] is False
+    client.patch(f"/api/tasks/{t['id']}/steps/{sid}", json={"communication_type": "phone_call"})
+    client.patch(f"/api/time-slots/{s['id']}", json={"calls_ok": True})
+    assert items(plan(client))[0]["needs_call_friendly_slot"] is False
+    client.patch(f"/api/time-slots/{s['id']}", json={"calls_ok": False})
+    # Missed items keep the warning; Done still works on a flagged item
+    clock(h=10)
+    missed = items(plan(client))[0]
+    assert missed["status"] == "missed" and missed["needs_call_friendly_slot"] is True
+    p = client.post(f"/api/plans/items/{item['id']}/complete").json()
+    done = items(p)[0]
+    assert done["status"] == "completed" and done["needs_call_friendly_slot"] is False
+    p = client.post("/api/plans/today/replan").json()
+    assert items(p)[0]["id"] == item["id"] and items(p)[0]["status"] == "completed"
+
+
+def test_warning_false_for_not_today(client, clock):
+    slot(client, "Quiet", "08:00", "09:00", calls_ok=False)
+    task(client, "Ring", "ring", 5, comm="phone_call")
+    p = plan(client)
+    assert [i["needs_call_friendly_slot"] for i in p["not_today"]] == [False]

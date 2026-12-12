@@ -29,6 +29,7 @@ class PlanItemOut(BaseModel):
     slot_id: Optional[int]
     position: int
     due_on: Optional[str]
+    needs_call_friendly_slot: bool
 
 
 class PlanSlotOut(BaseModel):
@@ -55,7 +56,8 @@ def _plan_out(conn: sqlite3.Connection, plan: sqlite3.Row, current: datetime) ->
     planning.sync_external_completions(conn, plan["id"])
     plan_date = date.fromisoformat(plan["plan_date"])
     rows = conn.execute(
-        "SELECT i.*, t.due_on FROM daily_plan_items i LEFT JOIN tasks t ON t.id = i.task_id "
+        "SELECT i.*, t.due_on, s.communication_type AS step_type FROM daily_plan_items i "
+        "LEFT JOIN tasks t ON t.id = i.task_id LEFT JOIN steps s ON s.id = i.step_id "
         "WHERE i.plan_id = ? ORDER BY i.position, i.id",
         (plan["id"],),
     ).fetchall()
@@ -86,6 +88,13 @@ def _plan_out(conn: sqlite3.Connection, plan: sqlite3.Row, current: datetime) ->
         item = {k: row[k] for k in ("id", "task_id", "task_title", "step_id", "step_text",
                                     "estimated_minutes", "status", "slot_id", "position", "due_on")}
         sid = row["slot_id"]
+        # Computed from live step and slot data on every read; never stored.
+        item["needs_call_friendly_slot"] = (
+            sid is not None
+            and row["status"] != "completed"
+            and row["step_type"] is not None
+            and not planning.slot_allows(row["step_type"], slots[sid])
+        )
         if sid is None:
             if item["status"] != "completed":
                 item["status"] = "not_today"

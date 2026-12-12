@@ -92,6 +92,25 @@ describe("Today's Plan", () => {
     expect(screen.getByRole("button", { name: "Move" })).toBeInTheDocument();
   });
 
+  it("shows the call-friendly warning only when flagged, with Done and Move enabled", async () => {
+    mocked.getTodayPlan.mockResolvedValue({
+      ...plan,
+      slots: [
+        {
+          ...lunch,
+          items: [
+            { ...lunch.items[0], status: "missed", needs_call_friendly_slot: true },
+            { ...lunch.items[1], needs_call_friendly_slot: false },
+          ],
+        },
+      ],
+    });
+    renderApp("/");
+    expect(await screen.findByText("Missed")).toBeInTheDocument();
+    expect(screen.getAllByText("Needs a call-friendly slot")).toHaveLength(1);
+    for (const b of screen.getAllByRole("button", { name: /^(Done|Move)$/ })) expect(b).toBeEnabled();
+  });
+
   it("renders Not Today and tasks without steps", async () => {
     mocked.getTodayPlan.mockResolvedValue({
       ...plan,

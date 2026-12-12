@@ -58,6 +58,11 @@ def day_slots(conn: sqlite3.Connection, plan_date: date) -> List[dict]:
     return sorted(out, key=lambda s: (s["start_time"], s["id"]))
 
 
+def slot_allows(communication_type: Optional[str], slot: dict) -> bool:
+    """The one slot-eligibility rule: only phone calls need a Calls OK slot."""
+    return communication_type != "phone_call" or slot["calls_ok"]
+
+
 def _clock_minutes(now: datetime) -> int:
     return now.hour * 60 + now.minute
 
@@ -132,7 +137,7 @@ def _fill(conn: sqlite3.Connection, plan_id: int, plan_date: date, now: datetime
         minutes = _estimate(task, step)
         chosen: Optional[int] = None
         for slot in slots:
-            if task["kind"] == "call" and not slot["calls_ok"]:
+            if not slot_allows(step["communication_type"], slot):
                 continue
             if room[slot["id"]] >= minutes:
                 chosen = slot["id"]
@@ -216,10 +221,13 @@ def move_item(conn: sqlite3.Connection, item: sqlite3.Row, now: datetime) -> Non
     utilization = item["utilization_percent"]
     slots = day_slots(conn, plan_date)
     current = next((s for s in slots if s["id"] == item["slot_id"]), None)
-    kind = None
-    if item["task_id"] is not None:
-        kind = conn.execute("SELECT kind FROM tasks WHERE id = ?", (item["task_id"],)).fetchone()
-    is_call = bool(kind and kind["kind"] == "call")
+    # The exact referenced step decides, not the task's current step; a missing step has no type.
+    step = None
+    if item["step_id"] is not None:
+        step = conn.execute(
+            "SELECT communication_type FROM steps WHERE id = ?", (item["step_id"],)
+        ).fetchone()
+    communication_type = step["communication_type"] if step else None
     used: Dict[int, int] = {}
     for row in conn.execute(
         "SELECT slot_id, estimated_minutes FROM daily_plan_items "
@@ -229,7 +237,7 @@ def move_item(conn: sqlite3.Connection, item: sqlite3.Row, now: datetime) -> Non
         used[row["slot_id"]] = used.get(row["slot_id"], 0) + row["estimated_minutes"]
     chosen = None
     for slot in slots:
-        if slot["id"] == item["slot_id"] or (is_call and not slot["calls_ok"]):
+        if slot["id"] == item["slot_id"] or not slot_allows(communication_type, slot):
             continue
         if current and not slot_expired(current, plan_date, now) and slot["start"] <= current["start"]:
             continue

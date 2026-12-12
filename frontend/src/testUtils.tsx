@@ -76,6 +76,7 @@ export function makeItem(id: number, step_text: string, extra: Partial<PlanItem>
     slot_id: null,
     position: id,
     due_on: null,
+    needs_call_friendly_slot: false,
     ...extra,
   };
 }

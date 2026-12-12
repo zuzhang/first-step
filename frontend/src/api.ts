@@ -189,6 +189,7 @@ export interface PlanItem {
   slot_id: number | null;
   position: number;
   due_on: string | null;
+  needs_call_friendly_slot: boolean;
 }
 
 export interface PlanSlot {
