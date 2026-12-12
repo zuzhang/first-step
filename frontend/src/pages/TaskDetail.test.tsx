@@ -224,4 +224,17 @@ describe("task detail", () => {
     expect(await screen.findByText("Existing step", { selector: ".next-text" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("shows the prep pack box only for call tasks", async () => {
+    open(makeTask(1, "Call the sample clinic", { kind: "call" }));
+    expect(await screen.findByText("Call prep pack")).toBeInTheDocument();
+    expect(screen.getByText("Opening line, likely questions, backup phrases, info to have ready.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open prep pack" })).toHaveAttribute("href", "/tasks/1/prep");
+  });
+
+  it("hides the prep pack box for general tasks", async () => {
+    open(makeTask(1, "Plain task"));
+    await screen.findByRole("heading", { name: "Plain task" });
+    expect(screen.queryByText("Call prep pack")).not.toBeInTheDocument();
+  });
 });

@@ -24,6 +24,7 @@ export interface Task {
   completed_at: string | null;
   steps: Step[];
   next_step: Step | null;
+  has_prep_pack: boolean;
 }
 
 export interface TaskPatch {
@@ -121,3 +122,25 @@ export const sendMessage = (taskId: number, content: string) =>
     `/tasks/${taskId}/messages`,
     { content },
   );
+
+export interface PrepPack {
+  have_ready: string[];
+  opening_line: string;
+  qa: { they_ask: string; you_say: string }[];
+  backup_phrases: string[];
+  no_call_option: string | null;
+  glossary: { term: string; note_en: string; note_zh: string }[];
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getPrepPack(taskId: number): Promise<PrepPack | null> {
+  try {
+    return await request<PrepPack>("GET", `/tasks/${taskId}/prep-pack`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+export const generatePrepPack = (taskId: number) =>
+  request<PrepPack>("POST", `/tasks/${taskId}/prep-pack`);

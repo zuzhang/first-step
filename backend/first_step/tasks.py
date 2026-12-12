@@ -67,12 +67,22 @@ def _task_out(rows: List[sqlite3.Row], conn: sqlite3.Connection) -> List[dict]:
             [row["id"] for row in rows],
         ):
             steps[s["task_id"]].append(_step_out(s))
+    with_pack = set()
+    if rows:
+        with_pack = {
+            r[0]
+            for r in conn.execute(
+                f"SELECT task_id FROM prep_packs WHERE task_id IN ({marks})",
+                [row["id"] for row in rows],
+            )
+        }
     out = []
     for row in rows:
         task_steps = steps[row["id"]]
         item = {k: row[k] for k in row.keys()}
         item["steps"] = task_steps
         item["next_step"] = next((s for s in task_steps if not s["done"]), None)
+        item["has_prep_pack"] = row["id"] in with_pack
         out.append(item)
     return out
 

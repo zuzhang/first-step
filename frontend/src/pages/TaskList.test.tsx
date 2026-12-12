@@ -193,4 +193,17 @@ describe("task list", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Request failed (500).");
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
+
+  it("shows the Prep pack ready chip only for call tasks with a pack", async () => {
+    mocked.listTasks.mockResolvedValue([
+      makeTask(1, "Call with pack", { kind: "call", has_prep_pack: true }),
+      makeTask(2, "Call without pack", { kind: "call" }),
+      makeTask(3, "General with pack", { has_prep_pack: true }),
+    ]);
+    renderApp();
+    await screen.findByText("Call with pack");
+    expect(within(card("Call with pack")).getByText("Prep pack ready")).toBeInTheDocument();
+    expect(within(card("Call without pack")).queryByText("Prep pack ready")).not.toBeInTheDocument();
+    expect(within(card("General with pack")).queryByText("Prep pack ready")).not.toBeInTheDocument();
+  });
 });

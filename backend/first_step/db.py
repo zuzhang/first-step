@@ -47,6 +47,14 @@ MIGRATIONS = [
     INSERT INTO profile (id, about_me, updated_at)
         VALUES (1, '', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
     """,
+    """
+    CREATE TABLE prep_packs (
+        task_id INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """
 ]
 
 

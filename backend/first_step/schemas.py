@@ -91,3 +91,29 @@ class TaskOut(BaseModel):
     completed_at: Optional[str]
     steps: List[StepOut]
     next_step: Optional[StepOut]
+    has_prep_pack: bool
+
+
+class PrepQa(BaseModel):
+    they_ask: str
+    you_say: str
+
+
+class PrepGlossaryItem(BaseModel):
+    term: str
+    note_en: str
+    note_zh: str
+
+
+class PrepPack(BaseModel):
+    have_ready: List[str]
+    opening_line: str
+    qa: List[PrepQa]
+    backup_phrases: List[str]
+    no_call_option: Optional[str]
+    glossary: List[PrepGlossaryItem]
+
+
+class PrepPackOut(PrepPack):
+    created_at: str
+    updated_at: str

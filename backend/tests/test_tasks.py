@@ -288,7 +288,7 @@ def test_migrations_idempotent(client):
     try:
         migrate(conn)
         migrate(conn)
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
         assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 1
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         assert names.count("tasks") == 1 and names.count("steps") == 1
@@ -306,7 +306,7 @@ def test_startup_twice_on_same_db(client):
     with TestClient(app) as again:
         assert len(again.get("/api/tasks").json()) == 1
     conn = sqlite3.connect(db_path())
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
     conn.close()
 
 

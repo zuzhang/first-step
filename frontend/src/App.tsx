@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { getHealth } from "./api";
+import PrepPackPage from "./pages/PrepPack";
 import Profile from "./pages/Profile";
 import TaskDetail from "./pages/TaskDetail";
 import TaskList from "./pages/TaskList";
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/" element={<TaskList />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/tasks/:id" element={<TaskDetail />} />
+          <Route path="/tasks/:id/prep" element={<PrepPackPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

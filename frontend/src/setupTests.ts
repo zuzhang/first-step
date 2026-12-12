@@ -22,6 +22,8 @@ vi.mock("./api", async (importOriginal) => {
     sendMessage: vi.fn(),
     getFirstStep: vi.fn(),
     makeSmaller: vi.fn(),
+    getPrepPack: vi.fn(),
+    generatePrepPack: vi.fn(),
   };
 });
 

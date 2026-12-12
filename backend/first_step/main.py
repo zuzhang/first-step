@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from . import __version__, chat, tasks
+from . import __version__, chat, prep, tasks
 from .ai import get_ai_client
 from .db import check_database, connect, migrate
 
@@ -14,6 +14,7 @@ logger = logging.getLogger("first_step")
 router = APIRouter(prefix="/api")
 router.include_router(tasks.router)
 router.include_router(chat.router)
+router.include_router(prep.router)
 
 
 @router.get("/health")

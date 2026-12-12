@@ -211,6 +211,9 @@ export default function TaskList() {
                     <div className="chips">
                       {task.estimated_minutes && <span className="chip">~{task.estimated_minutes} min</span>}
                       {task.kind === "call" && <span className="chip">Call</span>}
+                      {task.kind === "call" && task.has_prep_pack && (
+                        <span className="chip">Prep pack ready</span>
+                      )}
                       {task.due_on && <span className="chip">Due {shortDate(task.due_on)}</span>}
                       {task.follow_up_on && (
                         <span className="chip">Follow up {shortDate(task.follow_up_on)}</span>

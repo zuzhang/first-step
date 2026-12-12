@@ -34,14 +34,28 @@ def _minutes_value(value: Any) -> Any:
     return value
 
 
-def parse_suggestions(text: str) -> List[StepSuggestion]:
-    """Parse the model's JSON answer. Validation of the content happens elsewhere."""
+def _strip_fences(text: str) -> str:
     body = text.strip()
     if body.startswith("```"):
         body = body.split("\n", 1)[1] if "\n" in body else ""
         body = body.rsplit("```", 1)[0]
+    return body
+
+
+def parse_prep_pack(text: str) -> dict:
     try:
-        data = json.loads(body)
+        data = json.loads(_strip_fences(text))
+    except ValueError:
+        raise AIError("InvalidJson") from None
+    if not isinstance(data, dict):
+        raise AIError("InvalidJson")
+    return data
+
+
+def parse_suggestions(text: str) -> List[StepSuggestion]:
+    """Parse the model's JSON answer. Validation of the content happens elsewhere."""
+    try:
+        data = json.loads(_strip_fences(text))
         return [
             StepSuggestion(
                 text=item["text"],
@@ -124,6 +138,10 @@ class CopilotAIClient:
         prompt = build_prompt(context, closing="Return the JSON now.", last_is_new_message=False)
         text = self._call(f"steps_{mode}", load_prompt(STEPS_PROMPTS[mode]), prompt)
         return parse_suggestions(text)
+
+    def prep_pack(self, context: ChatContext) -> dict:
+        prompt = build_prompt(context, closing="Return the JSON now.", last_is_new_message=False)
+        return parse_prep_pack(self._call("prep_pack", load_prompt("prep_pack.md"), prompt))
 
     def _call(self, operation: str, system_prompt: str, prompt: str) -> str:
         started = time.monotonic()
