@@ -79,7 +79,10 @@ export default function Chat({ taskId, reloadKey = 0 }: { taskId: number; reload
 
   return (
     <aside className="chat" aria-label="Chat for this task">
-      <h2>Chat for this task</h2>
+      <div className="chat-header">
+        <h2>Chat for this task</h2>
+        <p>Only this task’s conversation.</p>
+      </div>
       <div className="chat-messages" ref={listRef}>
         {messages.length === 0 && !sending && (
           <p className="muted">
@@ -108,7 +111,7 @@ export default function Chat({ taskId, reloadKey = 0 }: { taskId: number; reload
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
         />
-        <button className="primary" disabled={sending} onClick={() => void send()}>
+        <button className="primary send-button" disabled={sending} onClick={() => void send()}>
           Send
         </button>
       </div>

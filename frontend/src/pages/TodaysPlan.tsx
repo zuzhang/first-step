@@ -182,16 +182,23 @@ export default function TodaysPlan() {
   return (
     <div className="page">
       <header className="page-header">
-        <h1>Today's Plan</h1>
-        <div className="row plan-header">
-          <span className="muted">
-            {formatDate(plan.plan_date)} · {doneCount} of {scheduled.length} done
-          </span>
-          <button disabled={busy} onClick={() => run(api.replanToday)}>
-            {busy ? "Working…" : "Re-plan"}
-          </button>
+        <div>
+          <p className="eyebrow">Daily agenda</p>
+          <h1>Today's Plan</h1>
+          <p className="muted">{formatDate(plan.plan_date)}</p>
         </div>
+        <button className="secondary" disabled={busy} onClick={() => run(api.replanToday)}>
+          {busy ? "Working…" : "Re-plan"}
+        </button>
       </header>
+
+      <div className="summary-panel">
+        <div>
+          <div className="summary-value">{doneCount} of {scheduled.length} done</div>
+          <p className="summary-copy">One small step at a time.</p>
+        </div>
+        <span className="chip">{Math.max(0, Math.min(100, 70))}% planning target</span>
+      </div>
 
       {error && (
         <p className="error" role="alert">
@@ -208,34 +215,36 @@ export default function TodaysPlan() {
       ) : (
         plan.slots.map((slot) => (
           <section key={slot.slot_id} className="plan-slot" aria-label={slot.name}>
-            <h2>{slot.name}</h2>
-            <p className="muted">
-              {slot.start_time}–{slot.end_time}
-            </p>
-            <p>
-              {slot.used_minutes} / {slot.capacity_minutes} min
-            </p>
-            <div
-              className="capacity-bar"
-              role="progressbar"
-              aria-label={`${slot.name} capacity`}
-              aria-valuemin={0}
-              aria-valuemax={slot.capacity_minutes}
-              aria-valuenow={Math.min(slot.used_minutes, slot.capacity_minutes)}
-            >
-              <div
-                className="capacity-fill"
-                style={{
-                  width: `${
-                    slot.capacity_minutes
-                      ? Math.min(100, (slot.used_minutes / slot.capacity_minutes) * 100)
-                      : 0
-                  }%`,
-                }}
-              />
+            <div className="plan-slot-header">
+              <div>
+                <h2>{slot.name}</h2>
+                <p className="muted">{slot.start_time}–{slot.end_time}</p>
+              </div>
+              <div className="capacity">
+                <span>{slot.used_minutes} / {slot.capacity_minutes} min</span>
+                <div
+                  className="capacity-bar"
+                  role="progressbar"
+                  aria-label={`${slot.name} capacity`}
+                  aria-valuemin={0}
+                  aria-valuemax={slot.capacity_minutes}
+                  aria-valuenow={Math.min(slot.used_minutes, slot.capacity_minutes)}
+                >
+                  <div
+                    className="capacity-fill"
+                    style={{
+                      width: `${
+                        slot.capacity_minutes
+                          ? Math.min(100, (slot.used_minutes / slot.capacity_minutes) * 100)
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
             {slot.items.length === 0 ? (
-              <p className="muted">Nothing planned here.</p>
+              <p className="plan-slot-empty">Nothing planned here.</p>
             ) : (
               <ul className="plan-items">
                 {slot.items.map((item, i) => (
@@ -255,8 +264,11 @@ export default function TodaysPlan() {
       )}
 
       {plan.not_today.length > 0 && (
-        <section className="plan-slot" aria-label="Not Today">
-          <h2>Not Today</h2>
+        <section className="not-today-section" aria-label="Not Today">
+          <div className="not-today-header">
+            <h2>Not Today</h2>
+            <p className="muted">Still on your list, just not in today's plan.</p>
+          </div>
           <ul className="plan-items">
             {plan.not_today.map((item, i) => (
               <ItemRow
@@ -273,7 +285,7 @@ export default function TodaysPlan() {
       )}
 
       {plan.tasks_without_next_step > 0 && (
-        <p>
+        <p className="muted" style={{ marginTop: 12 }}>
           {plan.tasks_without_next_step} tasks have no first step yet ·{" "}
           <Link to="/tasks">All Tasks</Link>
         </p>

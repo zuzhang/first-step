@@ -131,34 +131,21 @@ export default function PrepPackPage() {
 
   return (
     <div className={`prep-page${talkMode ? " call-mode" : ""}`}>
-      {back}
+      <Link className="back-link" to={`/tasks/${taskId}`}>← Back to task</Link>
       <header className="prep-header">
-        <h1>Prep pack · {task.title}</h1>
-        <p className="muted">
-          {inPerson ? "In person" : "Phone call"}: {step.text}
-        </p>
-        <div className="prep-toggle">
-          <button aria-pressed={talkMode} onClick={() => setTalkMode((v) => !v)}>
-            Conversation mode
+        <div className="prep-meta">
+          <span className="chip">{inPerson ? "In person" : "Phone call"}</span>
+          <span className="eyebrow">Communication prep pack</span>
+        </div>
+        <div className="prep-titleline">
+          <h1>Prep pack · {task.title}</h1>
+          <button className="primary prep-mode-btn" aria-pressed={talkMode} onClick={() => setTalkMode((v) => !v)}>
+            {talkMode ? "Exit Conversation mode" : "Conversation mode"}
           </button>
         </div>
-        {!talkMode && (
-          <div className="prep-feedback-row">
-            <label className="feedback">
-              What should change? (optional)
-              <textarea
-                rows={2}
-                value={feedback}
-                maxLength={500}
-                placeholder="e.g. add a question about the price"
-                onChange={(e) => setFeedback(e.target.value)}
-              />
-            </label>
-            <button disabled={generating || !pack} onClick={() => void generate(key, false, feedback.trim())}>
-              {generating && pack ? "Thinking…" : "Regenerate"}
-            </button>
-          </div>
-        )}
+        <p className="muted prep-step">
+          {inPerson ? "In person" : "Phone call"}: {step.text}
+        </p>
       </header>
 
       {error && (
@@ -180,75 +167,101 @@ export default function PrepPackPage() {
         </>
       )}
 
-      {pack && (
-        <>
-          {glossary.length > 0 && (
-            <p className="tip" aria-live="polite">
-              {tip ? `${tip.term} = ${tip.note_en} (${tip.note_zh})` : "Tap a dashed word to see what it means."}
-            </p>
-          )}
+      <div className="prep-grid">
+        <div className="prep-script">
+          {pack && (
+            <>
+              <section className="panel prep-opening">
+                <h2 className="eyebrow">Opening line</h2>
+                <p className="say">{text(pack.opening_line)}</p>
+              </section>
 
-          {!talkMode && pack.have_ready.length > 0 && (
-            <section>
-              <h2>Have ready</h2>
-              <ul className="checklist">
-                {pack.have_ready.map((item, i) => (
-                  <li key={i}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={checked.has(i)}
-                        onChange={() =>
-                          setChecked((prev) => {
-                            const next = new Set(prev);
-                            if (!next.delete(i)) next.add(i);
-                            return next;
-                          })
-                        }
-                      />{" "}
-                      {text(item)}
-                    </label>
-                  </li>
+              {glossary.length > 0 && (
+                <p className="tip" aria-live="polite">
+                  {tip ? `${tip.term} = ${tip.note_en} (${tip.note_zh})` : "Tap a dashed word to see what it means."}
+                </p>
+              )}
+
+              <section className="panel">
+                <h2 className="prep-section-title">They may ask → You say</h2>
+                {pack.qa.map((q, i) => (
+                  <div key={i} className="qa">
+                    <span className="role">They may ask</span>
+                    <p className="muted">{text(q.they_ask)}</p>
+                    <span className="role">You say</span>
+                    <p className="say">{text(q.you_say)}</p>
+                  </div>
                 ))}
-              </ul>
-              {allReady && <p className="ok">{inPerson ? "All ready. You can start now." : "All ready. You can call now."}</p>}
-            </section>
+              </section>
+
+              <section className="panel">
+                <h2 className="prep-section-title">If you get lost</h2>
+                <ul className="phrase-list">
+                  {pack.backup_phrases.map((p, i) => (
+                    <li key={i} className="say">
+                      {text(p)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {!talkMode && !inPerson && pack.no_call_option && (
+                <section className="panel prep-note">
+                  <h2>No call needed?</h2>
+                  <p>{text(pack.no_call_option)}</p>
+                </section>
+              )}
+            </>
           )}
+        </div>
 
-          <section>
-            <h2>Opening line</h2>
-            <p className="say">{text(pack.opening_line)}</p>
-          </section>
-
-          <section>
-            <h2>They may ask → You say</h2>
-            {pack.qa.map((q, i) => (
-              <div key={i} className="qa">
-                <p className="muted">{text(q.they_ask)}</p>
-                <p className="say">{text(q.you_say)}</p>
-              </div>
-            ))}
-          </section>
-
-          <section>
-            <h2>If you get lost</h2>
-            <ul>
-              {pack.backup_phrases.map((p, i) => (
-                <li key={i} className="say">
-                  {text(p)}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {!talkMode && !inPerson && pack.no_call_option && (
-            <section>
-              <h2>No call needed?</h2>
-              <p>{text(pack.no_call_option)}</p>
+        {!talkMode && (
+          <div className="prep-tools">
+            {pack && pack.have_ready.length > 0 && (
+              <section className="panel prep-card">
+                <h2>Have ready</h2>
+                <ul className="checklist">
+                  {pack.have_ready.map((item, i) => (
+                    <li key={i}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={checked.has(i)}
+                          onChange={() =>
+                            setChecked((prev) => {
+                              const next = new Set(prev);
+                              if (!next.delete(i)) next.add(i);
+                              return next;
+                            })
+                          }
+                        />
+                        <span>{text(item)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                {allReady && <p className="ok">{inPerson ? "All ready. You can start now." : "All ready. You can call now."}</p>}
+              </section>
+            )}
+            <section className="panel prep-card prep-feedback-row">
+              <h2>Adjust the script</h2>
+              <label className="feedback">
+                What should change? (optional)
+                <textarea
+                  rows={3}
+                  value={feedback}
+                  maxLength={500}
+                  placeholder="e.g. add a question about the price"
+                  onChange={(e) => setFeedback(e.target.value)}
+                />
+              </label>
+              <button disabled={generating || !pack} onClick={() => void generate(key, false, feedback.trim())}>
+                {generating && pack ? "Thinking…" : "Regenerate"}
+              </button>
             </section>
-          )}
-        </>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

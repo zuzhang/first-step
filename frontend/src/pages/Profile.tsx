@@ -43,37 +43,59 @@ export default function Profile() {
 
   return (
     <div className="page">
-      <Link to="/tasks">← All tasks</Link>
-      <h1>About me</h1>
-      <p className="muted">
-        Shared with every task's chat. Add things like your English level or what usually stops
-        you. Do not add passwords or account numbers.
-      </p>
-      <textarea
-        className="profile-text"
-        aria-label="About me"
-        rows={10}
-        disabled={!loaded}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setSaved(false);
-        }}
-      />
-      <p className={tooLong ? "error" : "muted"}>
-        {length} / {MAX}
-        {tooLong && " — too long, please shorten it."}
-      </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="row">
-        <button className="primary" disabled={saving || tooLong || !loaded} onClick={save}>
-          Save
-        </button>
-        {saved && <span role="status">Saved</span>}
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Settings / Profile</p>
+          <h1>About me</h1>
+          <p className="muted">Give the assistant context without repeating it in every task.</p>
+        </div>
+      </header>
+
+      <div className="profile-layout">
+        <section className="profile-editor">
+          <label className="eyebrow" htmlFor="about-me-editor" style={{ display: "block" }}>
+            About me
+          </label>
+          <textarea
+            id="about-me-editor"
+            aria-label="About me"
+            rows={10}
+            disabled={!loaded}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSaved(false);
+            }}
+          />
+          <div className="row">
+            <button className="primary" disabled={saving || tooLong || !loaded} onClick={save}>
+              Save
+            </button>
+            <span className={tooLong ? "error" : "muted"}>
+              {length} / {MAX}
+              {tooLong && " — too long, please shorten it."}
+            </span>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {saved && <span role="status" className="muted">Saved</span>}
+        </section>
+
+        <aside className="profile-panel">
+          <h2>What to include</h2>
+          <ul>
+            <li>Your preferred level of English</li>
+            <li>What usually makes it hard to start</li>
+            <li>How detailed you want the next step to be</li>
+          </ul>
+          <p className="profile-hint" style={{ marginTop: 12 }}>
+            Shared with every task's chat. Add things like your English level or what usually stops
+            you. Do not add passwords or account numbers.
+          </p>
+        </aside>
       </div>
     </div>
   );

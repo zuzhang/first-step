@@ -72,7 +72,7 @@ describe("prep pack page", () => {
     open(pack());
     await screen.findByText("Opening line");
     const heads = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(heads).toEqual(["Have ready", "Opening line", "They may ask → You say", "If you get lost", "No call needed?"]);
+    expect(heads).toEqual(["Opening line", "They may ask → You say", "If you get lost", "No call needed?", "Have ready", "Adjust the script"]);
   });
 
   it("hides Have ready and No call needed when empty", async () => {
@@ -127,6 +127,28 @@ describe("prep pack page", () => {
     await userEvent.click(toggle);
     expect(screen.getByLabelText("What should change? (optional)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Regenerate" })).toBeInTheDocument();
+  });
+
+  it("conversation mode keeps the feedback draft and checklist, and can be exited", async () => {
+    open(pack());
+    const boxes = await screen.findAllByRole("checkbox");
+    await userEvent.click(boxes[0]);
+    await userEvent.type(screen.getByLabelText("What should change? (optional)"), "shorter");
+    await userEvent.click(screen.getByRole("button", { name: "Conversation mode" }));
+    expect(screen.getByRole("button", { name: "Exit Conversation mode" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "repeat" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Exit Conversation mode" }));
+    expect(screen.getByLabelText("What should change? (optional)")).toHaveValue("shorter");
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
+    expect(screen.getAllByRole("checkbox")[1]).not.toBeChecked();
+  });
+
+  it("keeps spaces and punctuation around inline glossary terms", async () => {
+    open(pack({ backup_phrases: ["Could you repeat that, please?"] }));
+    const term = await screen.findByRole("button", { name: "repeat" });
+    expect(term.parentElement?.textContent).toBe("Could you repeat that, please?");
+    expect(term.previousSibling?.textContent).toBe("Could you ");
+    expect(term.nextSibling?.textContent).toBe(" that, please?");
   });
 
   it("Regenerate replaces the pack", async () => {

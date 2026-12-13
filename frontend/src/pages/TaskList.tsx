@@ -142,13 +142,16 @@ export default function TaskList() {
   return (
     <div className="page">
       <header className="page-header">
-        <h1>First Step</h1>
+        <div>
+          <p className="eyebrow">Task library</p>
+          <h1>All Tasks</h1>
+        </div>
         <p className="muted">
           {today} · {tasks.length} open
         </p>
       </header>
 
-      <form className="row" onSubmit={submit} noValidate>
+      <form className="quick-add" onSubmit={submit} noValidate>
         <input
           aria-label="New task title"
           placeholder="What have you been putting off?"
@@ -157,7 +160,7 @@ export default function TaskList() {
           onChange={(e) => setTitle(e.target.value)}
         />
         <button type="submit" className="primary" disabled={adding}>
-          Add
+          + Add task
         </button>
       </form>
       {titleError && <p className="error">{titleError}</p>}
@@ -182,7 +185,7 @@ export default function TaskList() {
               aria-expanded={isOpen}
               onClick={() => toggle(status)}
             >
-              <span aria-hidden>{isOpen ? "▾" : "▸"}</span>
+              <span>{isOpen ? "▾" : "▸"}</span>
               <span>{STATUS_LABELS[status]}</span>
               <span className="count">{group.length}</span>
             </button>
@@ -190,11 +193,11 @@ export default function TaskList() {
               group.map((task) => (
                 <article
                   key={task.id}
-                  className="card"
+                  className="task-card"
                   data-testid={`task-${task.id}`}
                   onClick={() => navigate(`/tasks/${task.id}`)}
                 >
-                  <span className="icon" aria-hidden>
+                  <span className="task-icon" aria-hidden>
                     {task.kind === "call" ? "📞" : "•"}
                   </span>
                   <div className="card-body">
@@ -205,7 +208,7 @@ export default function TaskList() {
                     >
                       {task.title}
                     </Link>
-                    <p className="muted">
+                    <p className="card-subtitle">
                       {task.next_step ? `Next: ${task.next_step.text}` : "No first step yet"}
                     </p>
                     <div className="chips">

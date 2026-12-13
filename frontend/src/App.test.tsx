@@ -8,13 +8,15 @@ describe("App", () => {
     mocked.listTasks.mockResolvedValue([]);
     renderApp("/tasks");
     expect(screen.getByRole("heading", { name: "First Step" })).toBeInTheDocument();
-    expect(await screen.findByText("Backend: ok")).toBeInTheDocument();
+    expect(await screen.findByText("Backend")).toBeInTheDocument();
+    expect(screen.getByText("ok")).toBeInTheDocument();
   });
 
   it("shows Backend: unavailable when health fails", async () => {
     mocked.listTasks.mockResolvedValue([]);
     renderApp("/tasks", false);
-    expect(await screen.findByText("Backend: unavailable")).toBeInTheDocument();
+    expect(await screen.findByText("Backend")).toBeInTheDocument();
+    expect(screen.getByText("unavailable")).toBeInTheDocument();
   });
 
   it("shows Today's Plan at / and All Tasks at /tasks", async () => {

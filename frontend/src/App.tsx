@@ -30,18 +30,33 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
-      <nav className="main-nav" aria-label="Main">
-        <NavLink to="/" end>
-          Today's Plan
-        </NavLink>
-        <NavLink to="/tasks" end>
-          All Tasks
-        </NavLink>
-        <NavLink to="/profile">About Me</NavLink>
-        <NavLink to="/settings/slots">Time Slots</NavLink>
-      </nav>
-      <main>
+    <div className="app-shell">
+      <aside className="app-sidebar" aria-label="Sidebar navigation">
+        <h1 className="brand-title">First Step</h1>
+        <nav className="main-nav" aria-label="Main navigation">
+          <NavLink to="/" end>
+            <span aria-hidden="true">◷</span>
+            <span>Today's Plan</span>
+          </NavLink>
+          <NavLink to="/tasks" end>
+            <span aria-hidden="true">≡</span>
+            <span>All Tasks</span>
+          </NavLink>
+          <NavLink to="/profile">
+            <span aria-hidden="true">◎</span>
+            <span>About Me</span>
+          </NavLink>
+          <NavLink to="/settings/slots">
+            <span aria-hidden="true">▤</span>
+            <span>Time Slots</span>
+          </NavLink>
+        </nav>
+        <div className="app-status" aria-live="polite">
+          <span className="status-label">Backend</span>
+          <strong>{health === "checking" ? "checking…" : health}</strong>
+        </div>
+      </aside>
+      <main className="app-main">
         <Routes>
           <Route path="/" element={<TodaysPlan />} />
           <Route path="/tasks" element={<TaskList />} />
@@ -53,7 +68,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <footer className="muted">Backend: {health === "checking" ? "checking…" : health}</footer>
     </div>
   );
 }

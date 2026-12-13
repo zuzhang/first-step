@@ -190,92 +190,112 @@ export default function Slots() {
 
   return (
     <div className="page">
-      <Link to="/tasks">← All tasks</Link>
-      <h1>Your time slots</h1>
-      <p className="muted">
-        The daily plan only uses these times. Tick 'OK for phone calls' when offices are usually open.
-      </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {slots && slots.length === 0 && editing !== "new" && (
+      <header className="page-header">
         <div>
-          <p>No time slots yet.</p>
-          <div className="row">
-            <button className="primary" onClick={() => setEditing("new")}>
-              Add a slot
-            </button>
-            <button onClick={() => void run(api.addExampleSlots)}>Add example slots</button>
-          </div>
+          <p className="eyebrow">Settings / Availability</p>
+          <h1>Your time slots</h1>
+          <p className="muted">
+            The daily plan only uses these times. Tick 'OK for phone calls' when offices are usually open.
+          </p>
         </div>
-      )}
-      {slots && slots.length > 0 && (
-        <ul className="slot-list">
-          {slots.map((s) => (
-            <li key={s.id} className="slot-item">
-              {editing === s.id ? (
-                <SlotForm
-                  initial={{
-                    name: s.name,
-                    days: s.days,
-                    start: s.start_time,
-                    end: s.end_time,
-                    callsOk: s.calls_ok,
-                    touched: true,
-                  }}
-                  onCancel={() => setEditing(null)}
-                  onSave={async (f) => {
-                    await api.updateSlot(s.id, toInput(f));
-                    setEditing(null);
-                    await reload();
-                  }}
-                />
-              ) : (
-                <>
-                  <div className="slot-info">
-                    <strong>{s.name}</strong>
-                    <span className="muted">
-                      {formatDays(s.days)} · {s.start_time}–{s.end_time} · {s.minutes} min
-                    </span>
-                    {s.calls_ok && <span className="chip">📞 Calls OK</span>}
-                  </div>
-                  {confirmId === s.id ? (
-                    <div className="row">
-                      <span>Delete {s.name}?</span>
-                      <button
-                        className="danger"
-                        onClick={async () => {
-                          setConfirmId(null);
-                          await run(() => api.deleteSlot(s.id));
-                        }}
-                      >
-                        Yes, delete
-                      </button>
-                      <button onClick={() => setConfirmId(null)}>Cancel</button>
-                    </div>
-                  ) : (
-                    <div className="row">
-                      <button aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
-                        Edit
-                      </button>
-                      <button aria-label={`Delete ${s.name}`} onClick={() => setConfirmId(s.id)}>
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {slots && slots.length > 0 && editing === null && (
-        <button className="primary" onClick={() => setEditing("new")}>
-          Add a slot
+        <button className="header-action primary" onClick={() => setEditing("new")}>
+          + Add a slot
         </button>
-      )}
+      </header>
+
+      <div className="profile-layout" style={{ gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 0.65fr)" }}>
+        <section className="panel" style={{ padding: 0 }}>
+          <div className="not-today-header">
+            <h2>Weekly availability</h2>
+            {slots && <span className="count" style={{ float: "right" }}>{slots.length} slots</span>}
+          </div>
+          {error && (
+            <p className="error" role="alert" style={{ padding: "0 20px 12px" }}>
+              {error}
+            </p>
+          )}
+          {slots && slots.length === 0 && editing !== "new" && (
+            <div className="empty-state">
+              <p>No time slots yet.</p>
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className="primary" onClick={() => setEditing("new")}>
+                  Add a slot
+                </button>
+                <button onClick={() => void run(api.addExampleSlots)}>Add example slots</button>
+              </div>
+            </div>
+          )}
+          {slots && slots.length > 0 && (
+            <ul className="slot-list">
+              {slots.map((s) => (
+                <li key={s.id} className="slot-item">
+                  {editing === s.id ? (
+                    <SlotForm
+                      initial={{
+                        name: s.name,
+                        days: s.days,
+                        start: s.start_time,
+                        end: s.end_time,
+                        callsOk: s.calls_ok,
+                        touched: true,
+                      }}
+                      onCancel={() => setEditing(null)}
+                      onSave={async (f) => {
+                        await api.updateSlot(s.id, toInput(f));
+                        setEditing(null);
+                        await reload();
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <div className="slot-row">
+                        <div className="slot-info">
+                          <strong className="slot-name">{s.name}</strong>
+                          <span className="slot-meta">
+                            {formatDays(s.days)} · {s.start_time}–{s.end_time} · {s.minutes} min
+                          </span>
+                          {s.calls_ok && <span className="chip">📞 Calls OK</span>}
+                        </div>
+                        <div className="slot-actions">
+                          <button aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
+                            Edit
+                          </button>
+                          <button aria-label={`Delete ${s.name}`} onClick={() => setConfirmId(s.id)}>
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                      {confirmId === s.id && (
+                        <div className="row">
+                          <span>Delete {s.name}?</span>
+                          <button
+                            className="danger"
+                            onClick={async () => {
+                              setConfirmId(null);
+                              await run(() => api.deleteSlot(s.id));
+                            }}
+                          >
+                            Yes, delete
+                          </button>
+                          <button onClick={() => setConfirmId(null)}>Cancel</button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <aside className="profile-panel">
+          <h2>Scheduling rule</h2>
+          <p className="muted" style={{ marginTop: 8 }}>
+            Phone Call steps can only go into slots you mark as Calls OK. In Person and None can use
+            any slot that fits.
+          </p>
+        </aside>
+      </div>
       {form}
     </div>
   );

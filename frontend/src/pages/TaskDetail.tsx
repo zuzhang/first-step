@@ -219,166 +219,210 @@ export default function TaskDetail() {
 
   return (
     <div className="detail-page">
-      <Link to="/tasks">← All tasks</Link>
+      <Link className="back-link" to="/tasks">← All tasks</Link>
 
-      <div className="detail">
+      <header className="task-header">
+        <p className="eyebrow">Task detail</p>
+        {editingTitle ? (
+          <div className="title-editor">
+            <input
+              aria-label="Task title"
+              className="title-input"
+              autoFocus
+              maxLength={120}
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onKeyDown={titleKey}
+              onBlur={() => finishTitle(true)}
+            />
+            <div className="title-actions">
+              <button className="primary" type="button" onClick={() => finishTitle(true)}>
+                Save title
+              </button>
+              <button type="button" onClick={() => finishTitle(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="task-title-row">
+            <h1>{task.title}</h1>
+            <button className="task-edit-btn" type="button" aria-label={task.title} title="Click to edit" onClick={startEdit}>
+              Edit title
+            </button>
+          </div>
+        )}
+        <div className="task-header-row">
+          <div className="chips">
+            <span className="chip">{STATUS_LABELS[task.status]}</span>
+            {task.estimated_minutes && <span className="chip">~{task.estimated_minutes} min</span>}
+          </div>
+          <div className="toggle" role="group" aria-label="Kind">
+            {(["general", "call"] as const).map((k) => (
+              <button
+                key={k}
+                aria-pressed={task.kind === k}
+                disabled={busy}
+                onClick={() => task.kind !== k && run(() => api.updateTask(task.id, { kind: k }))}
+              >
+                {k === "call" ? "Call" : "General"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="detail-grid">
         <div className="detail-main">
-          <header className="detail-header">
-            {editingTitle ? (
-              <input
-                aria-label="Task title"
-                className="title-input"
-                autoFocus
-                maxLength={120}
-                value={draftTitle}
-                onChange={(e) => setDraftTitle(e.target.value)}
-                onKeyDown={titleKey}
-                onBlur={() => finishTitle(true)}
-              />
-            ) : (
-              <h1>
-                <button className="title-btn" title="Click to edit" onClick={startEdit}>
-                  {task.title}
-                </button>
-              </h1>
-            )}
-            <div className="chips">
-              <span className="chip">{STATUS_LABELS[task.status]}</span>
-              {task.estimated_minutes && <span className="chip">~{task.estimated_minutes} min</span>}
-            </div>
-            <div className="toggle" role="group" aria-label="Kind">
-              {(["general", "call"] as const).map((k) => (
-                <button
-                  key={k}
-                  aria-pressed={task.kind === k}
-                  disabled={busy}
-                  onClick={() => task.kind !== k && run(() => api.updateTask(task.id, { kind: k }))}
-                >
-                  {k === "call" ? "Call" : "General"}
-                </button>
-              ))}
-            </div>
-          </header>
-
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-
-          <section className="next-box" aria-label="Next step">
-            <p className="label">Next step</p>
+          <section className="panel focus-panel next-box" aria-label="Next step">
+            <p className="eyebrow label">Next step</p>
             {task.steps.length === 0 ? (
               <>
-                <p>No first step yet. What is the smallest thing you could do first?</p>
-                <button className="primary" disabled={busy} onClick={() => runAi("first")}>
-                  {ai === "first" ? "Thinking…" : "Get first step"}
-                </button>
+                <p className="next-supporting">No first step yet. What is the smallest thing you could do first?</p>
+                <div className="focus-actions">
+                  <button className="primary" disabled={busy} onClick={() => runAi("first")}>
+                    {ai === "first" ? "Thinking…" : "Get first step"}
+                  </button>
+                </div>
               </>
             ) : allDone ? (
               <>
-                <p>All steps done</p>
-                {task.status !== "done" && (
-                  <button className="primary" disabled={busy} onClick={finishTask}>
-                    Finish task
+                <p className="next-supporting">All steps done</p>
+                <div className="focus-actions">
+                  {task.status !== "done" && (
+                    <button className="primary" disabled={busy} onClick={finishTask}>
+                      Finish task
+                    </button>
+                  )}
+                  <button disabled={busy} onClick={() => runAi("first")}>
+                    {ai === "first" ? "Thinking…" : "Get first step"}
                   </button>
-                )}
-                <button disabled={busy} onClick={() => runAi("first")}>
-                  {ai === "first" ? "Thinking…" : "Get first step"}
-                </button>
+                </div>
               </>
             ) : (
               <>
-                <p className="next-text">{next!.text}</p>
-                {next!.estimated_minutes && <p className="muted">~{next!.estimated_minutes} min</p>}
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => run(() => api.completeStep(task.id, next!.id))}
-                >
-                  Done
-                </button>{" "}
-                <button disabled={busy} onClick={() => runAi("smaller")}>
-                  {ai === "smaller" ? "Thinking…" : "Make it smaller"}
-                </button>
-                {next!.communication_type !== "none" && (
-                  <p>
-                    <Link className="button" to={`/tasks/${task.id}/steps/${next!.id}/prep`}>
+                <h2 className="next-text">{next!.text}</h2>
+                <div className="next-meta-row">
+                  {next!.estimated_minutes && <span className="next-meta-item">~{next!.estimated_minutes} min</span>}
+                  {next!.communication_type !== "none" && (
+                    <span className="chip">{next!.communication_type === "phone_call" ? "Phone Call" : "In Person"}</span>
+                  )}
+                </div>
+                <div className="focus-actions">
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => run(() => api.completeStep(task.id, next!.id))}
+                  >
+                    Done
+                  </button>
+                  <button disabled={busy} onClick={() => runAi("smaller")}>
+                    {ai === "smaller" ? "Thinking…" : "Make it smaller"}
+                  </button>
+                  {next!.communication_type !== "none" && (
+                    <Link className="button-link" to={`/tasks/${task.id}/steps/${next!.id}/prep`}>
                       Open Prep Pack
                     </Link>
-                  </p>
-                )}
+                  )}
+                </div>
               </>
             )}
           </section>
 
-          {task.steps.length > 0 && (
-            <ol className="steps" aria-label="Steps">
-              {task.steps.map((s) => (
-                <li key={s.id} className={s.done ? "step done" : "step"}>
-                  <span className="step-text">{s.text}</span>
-                  {s.estimated_minutes && <span className="muted"> ~{s.estimated_minutes} min</span>}
-                  {next?.id === s.id && <span className="now"> ← now</span>}
-                  <select
-                    className="step-comm"
-                    aria-label={`Communication: ${s.text}`}
-                    value={commSaving[s.id] ?? s.communication_type}
-                    disabled={s.id in commSaving}
-                    onChange={(e) => changeCommunication(s.id, e.target.value as CommunicationType)}
-                  >
-                    <option value="none">None</option>
-                    <option value="phone_call">Phone Call</option>
-                    <option value="in_person">In Person</option>
-                  </select>
-                  {!s.done && (
-                    <button
-                      className="small"
-                      aria-label={`Delete step: ${s.text}`}
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          await api.deleteStep(task.id, s.id);
-                          return api.getTask(task.id);
-                        })
-                      }
-                    >
-                      ✕
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
+          <section className="panel steps-panel" aria-labelledby="steps-heading">
+            <div className="panel-head">
+              <h2 id="steps-heading">Steps</h2>
+              <span className="muted step-count">{task.steps.filter((s) => s.done).length} of {task.steps.length} complete</span>
+            </div>
+            {task.steps.length > 0 && (
+              <ol className="steps" aria-label="Steps">
+                {task.steps.map((s) => (
+                  <li key={s.id} className={s.done ? "step done" : "step"}>
+                    <span className="step-index">{s.done ? "✓" : String(task.steps.indexOf(s) + 1).padStart(2, "0")}</span>
+                    <div className="step-body">
+                      <strong className="step-text">{s.text}</strong>
+                      <div className="step-meta">
+                        {next?.id === s.id && <span className="current-step">← now</span>}
+                        {s.estimated_minutes && <span className="muted">~{s.estimated_minutes} min</span>}
+                      </div>
+                    </div>
+                    <div className="step-controls">
+                      <select
+                        className="step-comm"
+                        aria-label={`Communication: ${s.text}`}
+                        value={commSaving[s.id] ?? s.communication_type}
+                        disabled={s.id in commSaving}
+                        onChange={(e) => changeCommunication(s.id, e.target.value as CommunicationType)}
+                      >
+                        <option value="none">None</option>
+                        <option value="phone_call">Phone Call</option>
+                        <option value="in_person">In Person</option>
+                      </select>
+                      {!s.done && (
+                        <button
+                          className="delete-step-btn"
+                          aria-label={`Delete step: ${s.text}`}
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              await api.deleteStep(task.id, s.id);
+                              return api.getTask(task.id);
+                            })
+                          }
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
 
-          {commError && <p className="error">{commError}</p>}
+            {commError && <p className="error">{commError}</p>}
 
-          <form className="row" onSubmit={submitStep} noValidate>
-            <input
-              ref={addRef}
-              aria-label="New step"
-              placeholder="Add a step"
-              maxLength={200}
-              value={stepText}
-              onChange={(e) => setStepText(e.target.value)}
-            />
-            <input
-              className="minutes"
-              type="number"
-              min={1}
-              max={480}
-              aria-label="Step minutes (optional)"
-              placeholder="min"
-              value={stepMinutes}
-              onChange={(e) => setStepMinutes(e.target.value)}
-            />
-            <button type="submit" disabled={busy}>
-              Add step
-            </button>
-          </form>
-          {stepError && <p className="error">{stepError}</p>}
+            <form className="step-form" onSubmit={submitStep} noValidate>
+              <label className="step-input grow">
+                <span>New step</span>
+                <input
+                  ref={addRef}
+                  aria-label="New step"
+                  placeholder="What can you do next?"
+                  maxLength={200}
+                  value={stepText}
+                  onChange={(e) => setStepText(e.target.value)}
+                />
+              </label>
+              <label className="step-input minutes">
+                <span>Minutes</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={480}
+                  aria-label="Step minutes (optional)"
+                  placeholder="Optional"
+                  value={stepMinutes}
+                  onChange={(e) => setStepMinutes(e.target.value)}
+                />
+              </label>
+              <button type="submit" disabled={busy}>
+                Add step
+              </button>
+            </form>
+            {stepError && <p className="error">{stepError}</p>}
+          </section>
 
-          <div className="fields">
-            <div className="fields-row">
+          <section className="panel settings-panel" aria-labelledby="details-heading">
+            <div className="panel-head">
+              <h2 id="details-heading">Task details</h2>
+            </div>
+            <div className="task-settings">
               <label>
                 Status
                 <select
@@ -413,52 +457,64 @@ export default function TaskDetail() {
                   onKeyDown={(e) => e.key === "Enter" && saveEstimate()}
                 />
               </label>
-            </div>
-            {task.status === "waiting" && (
               <label>
-                Follow up on
-                <input
-                  type="date"
-                  value={task.follow_up_on ?? ""}
-                  onChange={(e) =>
-                    run(() => api.updateTask(task.id, { follow_up_on: e.target.value || null }))
-                  }
-                />
+                Task type
+                <select
+                  value={task.kind}
+                  disabled={busy}
+                  onChange={(e) => run(() => api.updateTask(task.id, { kind: e.target.value as Task["kind"] }))}
+                >
+                  <option value="general">General</option>
+                  <option value="call">Call</option>
+                </select>
               </label>
-            )}
-          </div>
-
-          {confirming ? (
-            <div className="row">
-              <span>Delete this task and its steps?</span>
-              <button
-                className="danger"
-                disabled={busy}
-                onClick={async () => {
-                  if (busyRef.current) return;
-                  busyRef.current = true;
-                  setBusy(true);
-                  try {
-                    await api.deleteTask(task.id);
-                    navigate("/tasks");
-                  } catch (e) {
-                    setError(api.errorText(e));
-                    setConfirming(false);
-                  } finally {
-                    busyRef.current = false;
-                    setBusy(false);
-                  }
-                }}
-              >
-                Yes, delete
-              </button>
-              <button onClick={() => setConfirming(false)}>Cancel</button>
+              {task.status === "waiting" && (
+                <label>
+                  Follow up on
+                  <input
+                    type="date"
+                    value={task.follow_up_on ?? ""}
+                    onChange={(e) =>
+                      run(() => api.updateTask(task.id, { follow_up_on: e.target.value || null }))
+                    }
+                  />
+                </label>
+              )}
             </div>
-          ) : (
-            <button className="danger" onClick={() => setConfirming(true)}>
-              Delete task
-            </button>
-          )}
+            <div className="task-footer">
+              {confirming ? (
+                <div className="delete-confirm">
+                  <span>Delete this task and its steps?</span>
+                  <button
+                    className="danger"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (busyRef.current) return;
+                      busyRef.current = true;
+                      setBusy(true);
+                      try {
+                        await api.deleteTask(task.id);
+                        navigate("/tasks");
+                      } catch (e) {
+                        setError(api.errorText(e));
+                        setConfirming(false);
+                      } finally {
+                        busyRef.current = false;
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Yes, delete
+                  </button>
+                  <button onClick={() => setConfirming(false)}>Cancel</button>
+                </div>
+              ) : (
+                <button className="danger secondary-danger" onClick={() => setConfirming(true)}>
+                  Delete task
+                </button>
+              )}
+            </div>
+          </section>
         </div>
         <Chat taskId={task.id} reloadKey={chatReload} />
       </div>
