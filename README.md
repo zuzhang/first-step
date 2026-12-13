@@ -3,30 +3,30 @@
 A personal, local-only Mac app that helps me actually start life tasks I procrastinate on (phone calls, appointments, first-time chores). API-first: a Python FastAPI + SQLite backend and a React + Vite + TypeScript frontend, so a mobile client can reuse the same API later.
 
 ## See First Step in action
-The previews below use fictional data. The "Open interactive mockup" links are interactive HTML design mockups, not a hosted demo: clone or download this repository and open them locally in a browser. Keep the files together in `docs/design/mockups/` so their navigation works.
+Try the interactive mockups in your browser. They use fictional data and don't connect to the app or its backend.
 
 ### Today's Plan
 See the next actions planned around your available time.
 
 ![Today's Plan showing next steps grouped into time slots](docs/design/previews/todays-plan.png)
 
-[Open interactive mockup](docs/design/mockups/01-todays-plan.html)
+[Open interactive mockup](https://zuzhang.github.io/first-step/design/mockups/01-todays-plan.html)
 
 ### Task Detail
 See the next step, its estimated time, and the task's own chat.
 
 ![Task Detail showing the next step, a step list, and a chat panel for the task](docs/design/previews/task-detail.png)
 
-[Open interactive mockup](docs/design/mockups/05-task-detail.html)
+[Open interactive mockup](https://zuzhang.github.io/first-step/design/mockups/05-task-detail.html)
 
 ### Communication Prep Pack
 See a simple English script for a phone call or in-person conversation.
 
 ![Communication Prep Pack showing an opening line, likely questions with replies, and a checklist](docs/design/previews/prep-pack.png)
 
-[Open interactive mockup](docs/design/mockups/06-prep-pack.html)
+[Open interactive mockup](https://zuzhang.github.io/first-step/design/mockups/06-prep-pack.html)
 
-[Browse all mockups](docs/design/mockups/)
+[Browse mockup source files](docs/design/mockups/)
 
 ## Prerequisites
 - Python 3.11+ (e.g. `brew install python@3.12`)
