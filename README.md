@@ -2,6 +2,15 @@
 
 A personal, local-only Mac app that helps me actually start life tasks I procrastinate on (phone calls, appointments, first-time chores). API-first: a Python FastAPI + SQLite backend and a React + Vite + TypeScript frontend, so a mobile client can reuse the same API later.
 
+## See First Step in action
+These are interactive design mockups with fictional data, not a hosted demo. Clone or download this repository and open the HTML files locally in a browser. Keep the files together in `docs/design/mockups/` so their navigation works.
+
+- [Today's Plan](docs/design/mockups/01-todays-plan.html): See the next actions planned around your available time.
+- [Task Detail](docs/design/mockups/05-task-detail.html): See the next step, its estimated time, and the task's own chat.
+- [Communication Prep Pack](docs/design/mockups/06-prep-pack.html): See a simple English script for a phone call or in-person conversation.
+
+[Browse all mockups](docs/design/mockups/)
+
 ## Prerequisites
 - Python 3.11+ (e.g. `brew install python@3.12`)
 - Node.js 18+ and npm
